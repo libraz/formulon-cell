@@ -191,14 +191,6 @@ export const sheetObjectMutators = {
     });
   },
 
-  clearIllustrations(store: SpreadsheetStore): void {
-    store.setState((s) =>
-      s.illustrations.illustrations.length === 0
-        ? s
-        : withoutRemoved({ ...s, illustrations: { illustrations: [] } }),
-    );
-  },
-
   updateIllustration(
     store: SpreadsheetStore,
     id: string,

@@ -116,7 +116,7 @@ import { mountToolbar } from './mount/toolbar.js';
 import type { MountToolbarOptions, ToolbarInstance } from './mount/toolbar-types.js';
 import type { MountOptions, ScreenClipResult, SpreadsheetInstance } from './mount/types.js';
 import { GridRenderer } from './render/grid.js';
-import { createSpreadsheetStore, mutators } from './store/store.js';
+import { createSpreadsheetStore, mutators, type State } from './store/store.js';
 import { resolveTheme } from './theme/resolve.js';
 import { showMessage } from './toolbar/dialogs/prompt.js';
 import { disposeMacRibbonActions } from './toolbar/ribbon/mac/actions.js';
@@ -175,6 +175,38 @@ function throwCleanupErrors(errors: unknown[]): void {
   if (errors.length === 1) throw errors[0];
   throw new AggregateError(errors, 'formulon-cell: one or more cleanup operations failed');
 }
+
+/** Slices a workbook swap returns to the store's initial value before the incoming workbook
+ *  is hydrated: they describe the outgoing workbook, on every sheet it has. */
+export const WORKBOOK_SWAP_RESET = [
+  'format',
+  'merges',
+  'conditional',
+  'sparkline',
+  'charts',
+  'illustrations',
+  'drawings',
+  'threadedComments',
+  'watch',
+  'traces',
+  'errorIndicators',
+  'pageSetup',
+  'slicers',
+  'tables',
+  'sheetViews',
+  'protection',
+] as const satisfies readonly (keyof State)[];
+
+/** Slices a workbook swap keeps, and why each is right for the incoming workbook. */
+export const WORKBOOK_SWAP_SURVIVES: Readonly<
+  Record<Exclude<keyof State, (typeof WORKBOOK_SWAP_RESET)[number]>, string>
+> = {
+  viewport: 'host size and zoom; the scroll origin is read from the incoming sheet view',
+  selection: 'read from the incoming sheet view',
+  layout: 'axes of the active sheet and the sheet-wide sets are read from the incoming workbook',
+  data: 'the active sheet index is clamped and its cells are read from the incoming workbook',
+  ui: 'session UI; its workbook-keyed sheetViewMemos and sheetBackgroundImages are reset',
+};
 
 /**
  * Mount a spreadsheet onto a DOM host. Returns an instance with imperative
@@ -1230,26 +1262,17 @@ export const Spreadsheet = {
         store.setState((state) => ({ ...state, ui: { ...state.ui, sheetViewMemos: undefined } }));
         hydrateViewStateFromEngine(wb, store, { followActiveSheet: !navigation.options?.range });
         syncActiveSheet(wb, store.getState().data.sheetIndex);
-        mutators.clearIllustrations(store);
-        store.setState((state) => ({
-          ...state,
-          threadedComments: { bySheet: new Map(), persons: [] },
-        }));
-        store.setState((state) => ({
-          ...state,
-          format: { formats: new Map(), customCellStyles: [] },
-          conditional: { rules: [] },
-          // Protection, allowed ranges and their unlocks belong to the previous workbook.
-          protection: { protectedSheets: new Map(), allowedEditRanges: [] },
-          // Overlays name the previous workbook's tables.
-          tables: { ...state.tables, tables: [] },
-          // Session objects point into the previous workbook's cells and tables.
-          sparkline: { sparklines: new Map(), groups: new Map() },
-          slicers: { slicers: [] },
-          watch: { watches: [] },
-          traces: { items: [] },
-          errorIndicators: { ignoredErrors: new Set(), validationCircles: new Set() },
-        }));
+        // Hydration below reads the active sheet only, so nothing of the outgoing workbook may
+        // stay keyed under another sheet.
+        const initial = createSpreadsheetStore().getState();
+        store.setState((state) => {
+          const next = {
+            ...state,
+            ui: { ...state.ui, sheetBackgroundImages: initial.ui.sheetBackgroundImages },
+          };
+          for (const key of WORKBOOK_SWAP_RESET) Object.assign(next, { [key]: initial[key] });
+          return next;
+        });
         hydrateActiveSheet();
         hydrateWorkbookMetadataFromEngine(wb, store);
         wb.attachStore(store);
