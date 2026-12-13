@@ -269,7 +269,6 @@ export abstract class WorkbookHandleLayoutMethods {
         ? platformAxisDefaults(this as unknown as WorkbookHandle).defaultRowHeight
         : rowPoints * CSS_PX_PER_POINT;
     if (colWidth === null || !Number.isFinite(rowHeight)) return null;
-    if (!Number.isFinite(rowHeight)) return null;
     const normal = usesMacLayout(this) ? sheetNormalFont(this, sheet) : null;
     const headerDigitAdvance = normal ? macDigitAdvance(normal.name, normal.size) : undefined;
     return { defaultColWidth: colWidth, defaultRowHeight: rowHeight, headerDigitAdvance };
