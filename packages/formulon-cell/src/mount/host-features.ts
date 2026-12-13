@@ -24,31 +24,27 @@ import type { resolveFlags } from '../extensions/features.js';
 import type { ExtensionHandle } from '../extensions/index.js';
 import type { FormulaRegistry } from '../formula.js';
 import type { Strings } from '../i18n/strings.js';
-import {
-  type AccessibilityPaneHandle,
-  attachAccessibilityPane,
-} from '../interact/accessibility-pane.js';
+import { attachAccessibilityPane } from '../interact/accessibility-pane.js';
 import { attachArgHelper } from '../interact/arg-helper.js';
 import { type AutocompleteInsertOutcome, attachAutocomplete } from '../interact/autocomplete.js';
 import { collectAutocompleteNames } from '../interact/autocomplete-names.js';
-import { attachBorderDraw, type BorderDrawHandle } from '../interact/border-draw.js';
+import { attachBorderDraw } from '../interact/border-draw.js';
 import { attachCommentDialog } from '../interact/comment-dialog.js';
 import { attachCommentsPane } from '../interact/comments-pane.js';
 import { attachConditionalDialog } from '../interact/conditional-dialog.js';
 import type { InlineEditor } from '../interact/editor.js';
-import { attachErrorMenu, type ErrorMenuHandle } from '../interact/error-menu.js';
+import { attachErrorMenu } from '../interact/error-menu.js';
 import { attachFormatDialog } from '../interact/format-dialog.js';
-import { attachFormatPainter, type FormatPainterHandle } from '../interact/format-painter.js';
-import { attachFxDialog, type FxDialogHandle } from '../interact/fx-dialog.js';
+import { attachFormatPainter } from '../interact/format-painter.js';
+import { attachFxDialog } from '../interact/fx-dialog.js';
 import { attachGoToDialog } from '../interact/goto-dialog.js';
 import { attachHover, staleTipFor } from '../interact/hover.js';
 import { attachHyperlinkDialog } from '../interact/hyperlink-dialog.js';
 import { attachIterativeDialog } from '../interact/iterative-dialog.js';
-import { attachLocaleSwitcher, type LocaleSwitcherHandle } from '../interact/locale-switcher.js';
+import { attachLocaleSwitcher } from '../interact/locale-switcher.js';
 import {
   attachMacFormulaPalette,
   type FunctionArgumentHelpProvider,
-  type MacFormulaPaletteHandle,
 } from '../interact/mac-formula-palette.js';
 import { attachNamedRangeDialog } from '../interact/named-range-dialog.js';
 import { attachOverlayScrollbars } from '../interact/overlay-scrollbars.js';
@@ -56,14 +52,11 @@ import { attachPageSetupDialog } from '../interact/page-setup-dialog.js';
 import { showPivotSpillCallout } from '../interact/pivot-spill-callout.js';
 import { attachPivotTableDialog } from '../interact/pivot-table-dialog.js';
 import type { PreferencesOpenOptions } from '../interact/preferences-dialog.js';
-import { attachSessionCharts, type SessionChartsHandle } from '../interact/session-charts.js';
-import {
-  attachSessionIllustrations,
-  type SessionIllustrationsHandle,
-} from '../interact/session-illustrations.js';
-import { attachSlicer, type SlicerHandle } from '../interact/slicer.js';
+import { attachSessionCharts } from '../interact/session-charts.js';
+import { attachSessionIllustrations } from '../interact/session-illustrations.js';
+import { attachSlicer } from '../interact/slicer.js';
 import { attachStatusBar, type StatusBarDeps } from '../interact/status-bar.js';
-import { attachViewToolbar, type ViewToolbarHandle } from '../interact/view-toolbar.js';
+import { attachViewToolbar } from '../interact/view-toolbar.js';
 import { attachWatchPanel } from '../interact/watch-panel.js';
 import { attachWheel } from '../interact/wheel.js';
 import {
@@ -71,10 +64,7 @@ import {
   workbookAutocompleteCatalog,
   workbookCustomFunctions,
 } from '../interact/workbook-function-catalog.js';
-import {
-  attachWorkbookObjectsPanel,
-  type WorkbookObjectsPanelHandle,
-} from '../interact/workbook-objects.js';
+import { attachWorkbookObjectsPanel } from '../interact/workbook-objects.js';
 import type { GridRenderer } from '../render/grid.js';
 import { isSingleCell } from '../store/selection-geometry.js';
 import type { PageMargins, PageSetup, SpreadsheetStore } from '../store/store.js';
@@ -84,7 +74,20 @@ import { projectDisabledState } from '../toolbar/menu-a11y.js';
 import type { ChromeSlot } from './chrome.js';
 import type { ErrorIndicatorClickHandler } from './error-indicator-click.js';
 import type { FormulaBarController } from './formula-bar.js';
+import type { AutocompleteHandle, HostFeatureState } from './host-feature-state.js';
 import type { SheetTabsController } from './sheet-tabs-controller.js';
+
+export {
+  HOST_FEATURE_USES_STRINGS,
+  HOST_TOGGLEABLE_IDS,
+  WB_TOGGLEABLE_IDS,
+} from './host-feature-ids.js';
+export {
+  type AutocompleteHandle,
+  createAutocompleteStub,
+  createHostFeatureState,
+  type HostFeatureState,
+} from './host-feature-state.js';
 
 const SELECTION_SEEDED_FUNCTIONS = new Set([
   'SUM',
@@ -121,113 +124,6 @@ const setFxDialogButtonAvailable = (
 };
 
 type FeatureFlags = ReturnType<typeof resolveFlags>;
-export type AutocompleteHandle = ReturnType<typeof attachAutocomplete>;
-
-export const HOST_TOGGLEABLE_IDS = [
-  'formatDialog',
-  'formatPainter',
-  'borderDraw',
-  'hoverComment',
-  'conditional',
-  'iterative',
-  'gotoSpecial',
-  'fxDialog',
-  'namedRanges',
-  'pageSetup',
-  'pivotTableDialog',
-  'hyperlink',
-  'commentDialog',
-  'statusBar',
-  'workbookObjects',
-  'watchWindow',
-  'slicer',
-  'charts',
-  'illustrations',
-  'errorIndicators',
-  'autocomplete',
-  'wheel',
-  'shortcuts',
-  'formulaBar',
-  'viewToolbar',
-  'localeSwitcher',
-  'sheetTabs',
-] as const;
-
-export const HOST_FEATURE_USES_STRINGS: ReadonlySet<string> = new Set([
-  'formatDialog',
-  'conditional',
-  'iterative',
-  'gotoSpecial',
-  'fxDialog',
-  'namedRanges',
-  'pageSetup',
-  'pivotTableDialog',
-  'hyperlink',
-  'commentDialog',
-  'statusBar',
-  'workbookObjects',
-  'viewToolbar',
-  'localeSwitcher',
-  'watchWindow',
-  'slicer',
-  'charts',
-  'illustrations',
-  'errorIndicators',
-]);
-
-export const WB_TOGGLEABLE_IDS = [
-  'shortcuts',
-  'clipboard',
-  'pasteSpecial',
-  'quickAnalysis',
-  'contextMenu',
-  'findReplace',
-  'validation',
-] as const;
-
-export interface HostFeatureState {
-  formatDialog: ReturnType<typeof attachFormatDialog> | null;
-  formatPainter: FormatPainterHandle | null;
-  borderDraw: BorderDrawHandle | null;
-  hover: ReturnType<typeof attachHover> | null;
-  conditionalDialog: ReturnType<typeof attachConditionalDialog> | null;
-  iterativeDialog: ReturnType<typeof attachIterativeDialog> | null;
-  goToDialog: ReturnType<typeof attachGoToDialog> | null;
-  fxDialog: FxDialogHandle | null;
-  macFormulaPalette: MacFormulaPaletteHandle | null;
-  macFormulaPaletteAnchor: Addr | null;
-  unsubMacFormulaPaletteSelection: () => void;
-  fxClickHandler: (() => void) | null;
-  fxMouseDownHandler: ((e: MouseEvent) => void) | null;
-  namedRangeDialog: ReturnType<typeof attachNamedRangeDialog> | null;
-  pageSetupDialog: ReturnType<typeof attachPageSetupDialog> | null;
-  pivotTableDialog: ReturnType<typeof attachPivotTableDialog> | null;
-  hyperlinkDialog: ReturnType<typeof attachHyperlinkDialog> | null;
-  commentDialog: ReturnType<typeof attachCommentDialog> | null;
-  commentsPane: ReturnType<typeof attachCommentsPane> | null;
-  statusBar: ReturnType<typeof attachStatusBar> | null;
-  /** The Mac accessibility checker pane, attached with the status bar it reports to. */
-  accessibilityPane: AccessibilityPaneHandle | null;
-  watchPanel: ReturnType<typeof attachWatchPanel> | null;
-  unsubWatchRecalc: () => void;
-  unsubWatchWb: () => void;
-  slicer: SlicerHandle | null;
-  sessionCharts: SessionChartsHandle | null;
-  sessionIllustrations: SessionIllustrationsHandle | null;
-  viewToolbar: ViewToolbarHandle | null;
-  localeSwitcher: LocaleSwitcherHandle | null;
-  workbookObjects: WorkbookObjectsPanelHandle | null;
-  unsubSlicerRecalc: () => void;
-  unsubSlicerWb: () => void;
-  errorMenu: ErrorMenuHandle | null;
-  errorIndicatorClickHandler: ErrorIndicatorClickHandler | null;
-  detachWheel: () => void;
-  fxAutocomplete: AutocompleteHandle;
-  fxArgHelper: ReturnType<typeof attachArgHelper> | null;
-  hostShortcutsAttached: boolean;
-  canvasErrorClickAttached: boolean;
-}
-
 interface HostFeatureControllerInput {
   autocompleteStub: AutocompleteHandle;
   canvas: HTMLCanvasElement;
@@ -278,62 +174,6 @@ interface HostFeatureControllerInput {
   watchDock: HTMLElement;
   wb: () => WorkbookHandle;
   wrapHandle: (raw: unknown, detach: () => void) => ExtensionHandle;
-}
-
-export function createAutocompleteStub(): AutocompleteHandle {
-  return {
-    isOpen: () => false,
-    move: (_n: number) => {},
-    acceptHighlighted: () => false,
-    close: () => {},
-    refresh: () => {},
-    setLabels: () => {},
-    detach: () => {},
-  };
-}
-
-export function createHostFeatureState(autocompleteStub: AutocompleteHandle): HostFeatureState {
-  return {
-    formatDialog: null,
-    formatPainter: null,
-    borderDraw: null,
-    hover: null,
-    conditionalDialog: null,
-    iterativeDialog: null,
-    goToDialog: null,
-    fxDialog: null,
-    macFormulaPalette: null,
-    macFormulaPaletteAnchor: null,
-    unsubMacFormulaPaletteSelection: (): void => {},
-    fxClickHandler: null,
-    fxMouseDownHandler: null,
-    namedRangeDialog: null,
-    pageSetupDialog: null,
-    pivotTableDialog: null,
-    hyperlinkDialog: null,
-    commentDialog: null,
-    commentsPane: null,
-    statusBar: null,
-    accessibilityPane: null,
-    watchPanel: null,
-    unsubWatchRecalc: (): void => {},
-    unsubWatchWb: (): void => {},
-    slicer: null,
-    sessionCharts: null,
-    sessionIllustrations: null,
-    viewToolbar: null,
-    localeSwitcher: null,
-    workbookObjects: null,
-    unsubSlicerRecalc: (): void => {},
-    unsubSlicerWb: (): void => {},
-    errorMenu: null,
-    errorIndicatorClickHandler: null,
-    detachWheel: (): void => {},
-    fxAutocomplete: autocompleteStub,
-    fxArgHelper: null,
-    hostShortcutsAttached: false,
-    canvasErrorClickAttached: false,
-  };
 }
 
 export function createHostFeatureController(input: HostFeatureControllerInput): {
