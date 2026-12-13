@@ -4,7 +4,7 @@ All notable changes to `@libraz/formulon-cell` are documented here. The
 format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versioning is [SemVer](https://semver.org/).
 
-## 0.16.0 — 2026-12-13
+## 0.16.0 — 2026-12-14
 
 Requires `@libraz/formulon` 0.20.0. `@libraz/formulon-cell-react` and `@libraz/formulon-cell-vue` are released at the same version. For the engine's changes to circular references, edit errors and recalculation, see the engine's [Upgrading from 0.19 to 0.20](https://github.com/libraz/formulon/blob/main/docs/releases/upgrading-0.20.md) guide.
 
