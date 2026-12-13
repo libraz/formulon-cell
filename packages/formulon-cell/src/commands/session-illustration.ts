@@ -18,14 +18,8 @@ import { cssColorFromArgb } from '../engine/theme-color.js';
 import type { EngineDrawingAnchor, Range } from '../engine/types.js';
 import type { WorkbookHandle } from '../engine/workbook-handle.js';
 import type { EngineShapeInput } from '../engine/workbook-handle-drawing-objects.js';
-import { defaultStrings, type Strings } from '../i18n/strings.js';
-import {
-  type DrawingStackEntry,
-  type DrawingState,
-  mintDrawingId,
-  sheetDrawingStack,
-  writeDrawingOrder,
-} from '../store/drawing-order.js';
+import { defaultStrings } from '../i18n/strings.js';
+import { mintDrawingId, writeDrawingOrder } from '../store/drawing-order.js';
 import {
   mutators,
   type SessionIllustration,
@@ -33,12 +27,35 @@ import {
   type SpreadsheetStore,
   type State,
 } from '../store/store.js';
+import {
+  arrangeDrawing,
+  type SessionIllustrationArrangeAction,
+  settleDrawingOrder,
+} from './drawing-arrange.js';
 import type { History } from './history.js';
 import type { InteractionOrigin } from './interaction-policy.js';
 import { type ObjectActionContext, objectWrite } from './object-actions.js';
+import {
+  type IllustrationNameTemplates,
+  newIllustrationName,
+} from './session-illustration-names.js';
 import { captureIllustrationsSnapshot } from './slice-history.js';
 
 export { type DrawingStackEntry, sheetDrawingStack } from '../store/drawing-order.js';
+export {
+  arrangeDrawing,
+  arrangeStackPosition,
+  type DrawingOrderSteps,
+  drawingPanelZIndex,
+  type SessionIllustrationArrangeAction,
+  settleDrawingOrder,
+} from './drawing-arrange.js';
+export {
+  defaultIllustrationName,
+  type IllustrationNameTemplates,
+  illustrationName,
+  newIllustrationName,
+} from './session-illustration-names.js';
 
 export interface CreateSessionShapeOptions {
   id?: string;
@@ -87,11 +104,6 @@ export interface IllustrationMutationAuthorization {
 }
 
 export type SessionIllustrationPatch = Partial<Omit<SessionIllustration, 'id'>>;
-export type SessionIllustrationArrangeAction =
-  | 'bring-forward'
-  | 'send-backward'
-  | 'bring-front'
-  | 'send-back';
 
 /** A saved picture or shape at a fixed position on the sheet: the engine can neither re-anchor it
  *  nor insert it afresh, though a snapshot of it restores. */
@@ -165,19 +177,6 @@ const recordIllustrationChange = (
 const addIllustration = (store: SpreadsheetStore, item: SessionIllustration): void => {
   mutators.raiseDrawing(store, item.id);
   mutators.upsertIllustration(store, item);
-};
-
-/** Put `order` back and restack the engine's objects of `sheet` to match. */
-export const settleDrawingOrder = (
-  store: SpreadsheetStore,
-  wb: WorkbookHandle,
-  sheet: number,
-  order: readonly string[],
-): void => {
-  mutators.setDrawingOrder(store, order);
-  if (!writeDrawingOrder(wb, store.getState(), sheet)) {
-    throw new Error('drawing order restore failed');
-  }
 };
 
 /** The entry point of an illustration change: `authorization`, or the instance API running
@@ -424,82 +423,7 @@ export function createSessionImage(
   );
 }
 
-/** Name templates of the drawing kinds; `{n}` is the drawing's number among its kind. */
-export type IllustrationNameTemplates = Pick<
-  Strings['sessionIllustrations'],
-  | 'pictureName'
-  | 'rectangleName'
-  | 'roundedRectangleName'
-  | 'ovalName'
-  | 'triangleName'
-  | 'diamondName'
-  | 'lineName'
-  | 'arrowName'
-  | 'textBoxName'
->;
-
 const DEFAULT_NAMES: IllustrationNameTemplates = defaultStrings.sessionIllustrations;
-
-const SHAPE_NAME_TEMPLATE: Record<SessionShapeKind, keyof IllustrationNameTemplates> = {
-  rectangle: 'rectangleName',
-  'rounded-rectangle': 'roundedRectangleName',
-  oval: 'ovalName',
-  triangle: 'triangleName',
-  diamond: 'diamondName',
-  line: 'lineName',
-  arrow: 'arrowName',
-};
-
-type NamedKind = Pick<SessionIllustration, 'kind' | 'shape' | 'textBox' | 'sheet'>;
-
-const nameTemplate = (item: NamedKind, names: IllustrationNameTemplates): string =>
-  item.kind === 'image'
-    ? names.pictureName
-    : item.textBox
-      ? names.textBoxName
-      : names[SHAPE_NAME_TEMPLATE[item.shape ?? 'rectangle']];
-
-/** The numbered name of a drawing that carries none: its position among its kind on its sheet. */
-export const defaultIllustrationName = (
-  illustrations: readonly SessionIllustration[],
-  item: SessionIllustration,
-  names: IllustrationNameTemplates,
-): string => {
-  const sameKind = (entry: SessionIllustration): boolean =>
-    entry.sheet === item.sheet &&
-    entry.kind === item.kind &&
-    entry.shape === item.shape &&
-    !entry.textBox === !item.textBox;
-  const index = illustrations.filter(sameKind).indexOf(item);
-  return nameTemplate(item, names).replace('{n}', String(index + 1));
-};
-
-/** A drawing's name: the one it carries, else its numbered default. */
-export const illustrationName = (
-  illustrations: readonly SessionIllustration[],
-  item: SessionIllustration,
-  names: IllustrationNameTemplates,
-): string => item.name ?? defaultIllustrationName(illustrations, item, names);
-
-/** The name a new drawing takes: one past the highest number its kind's
- *  template already shows on the sheet. */
-export const newIllustrationName = (
-  illustrations: readonly SessionIllustration[],
-  item: NamedKind,
-  names: IllustrationNameTemplates,
-): string => {
-  const template = nameTemplate(item, names);
-  const [head = '', tail = ''] = template.split('{n}');
-  let highest = 0;
-  for (const entry of illustrations) {
-    if (entry.sheet !== item.sheet) continue;
-    const name = illustrationName(illustrations, entry, names);
-    if (!name.startsWith(head) || !name.endsWith(tail)) continue;
-    const digits = name.slice(head.length, name.length - tail.length);
-    if (/^\d+$/.test(digits)) highest = Math.max(highest, Number(digits));
-  }
-  return template.replace('{n}', String(highest + 1));
-};
 
 /** Select a picture or shape the ribbon inserted, as the spreadsheet does;
  *  the overlay showing it names it. */
@@ -1002,101 +926,6 @@ const placeIllustrationCopy = (
   }
   return copy;
 };
-
-/** A planned arrange step: the sheet's stack after it, back to front. */
-const planDrawingArrange = (
-  state: DrawingState,
-  sheet: number,
-  id: string,
-  action: SessionIllustrationArrangeAction,
-): readonly DrawingStackEntry[] | null => {
-  const stack = sheetDrawingStack(state, sheet);
-  const rank = stack.findIndex((candidate) => candidate.id === id);
-  const entry = stack[rank];
-  if (!entry) return null;
-  const target =
-    action === 'bring-front'
-      ? stack.length - 1
-      : action === 'send-back'
-        ? 0
-        : action === 'bring-forward'
-          ? Math.min(stack.length - 1, rank + 1)
-          : Math.max(0, rank - 1);
-  if (target === rank) return null;
-  const next = stack.filter((candidate) => candidate !== entry);
-  next.splice(target, 0, entry);
-  return next;
-};
-
-/** History steps that put the drawing order back and forward again. */
-export interface DrawingOrderSteps {
-  readonly undo: () => void;
-  readonly redo: () => void;
-}
-
-/**
- * Move drawing `id` of `sheet` one step or to an end of its sheet's stack, the
- * way the spreadsheet's arrange commands do for every kind. The store order
- * changes and the engine follows it. Null when the drawing is already there or
- * the engine refuses.
- */
-export function arrangeDrawing(
-  store: SpreadsheetStore,
-  sheet: number,
-  id: string,
-  action: SessionIllustrationArrangeAction,
-  wb?: WorkbookHandle | null,
-): DrawingOrderSteps | null {
-  const state = store.getState();
-  const stack = planDrawingArrange(state, sheet, id, action);
-  if (!stack) return null;
-  const before = state.drawings.order;
-  mutators.restackDrawings(
-    store,
-    stack.map((entry) => entry.id),
-  );
-  const after = store.getState().drawings.order;
-  const apply = (order: readonly string[]): boolean => {
-    mutators.setDrawingOrder(store, order);
-    return !wb || writeDrawingOrder(wb, store.getState(), sheet);
-  };
-  if (wb && !writeDrawingOrder(wb, store.getState(), sheet)) {
-    apply(before);
-    return null;
-  }
-  const replay = (order: readonly string[], phase: 'undo' | 'redo') => (): void => {
-    if (!apply(order)) throw new Error(`drawing arrange ${phase} failed`);
-  };
-  return { undo: replay(before, 'undo'), redo: replay(after, 'redo') };
-}
-
-/** The z-index of each drawing panel on `sheet`: its place in the stack from 1,
- *  and the selected panel over every kind. */
-export function drawingPanelZIndex(
-  state: DrawingState,
-  sheet: number,
-  selectedId: string | null,
-): (id: string) => string {
-  const stack = sheetDrawingStack(state, sheet);
-  return (id) =>
-    String(id === selectedId ? stack.length + 1 : stack.findIndex((entry) => entry.id === id) + 1);
-}
-
-/** Where `activeId` sits in a sheet's drawing stack, listed back to front:
- *  whether it is in the stack, and whether nothing lies in front of or
- *  behind it to bring it forward or send it backward past. */
-export function arrangeStackPosition(
-  stack: readonly { id: string }[],
-  activeId: string | null,
-): { hasTarget: boolean; atFront: boolean; atBack: boolean } {
-  const index = activeId === null ? -1 : stack.findIndex((item) => item.id === activeId);
-  const hasTarget = index >= 0;
-  return {
-    hasTarget,
-    atFront: !hasTarget || index === stack.length - 1,
-    atBack: !hasTarget || index === 0,
-  };
-}
 
 export function arrangeSessionIllustration(
   store: SpreadsheetStore,
