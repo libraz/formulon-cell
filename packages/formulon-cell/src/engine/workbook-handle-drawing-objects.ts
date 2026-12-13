@@ -12,7 +12,7 @@ import type {
   SparklineGroupPatch,
   SparklineInput,
 } from '@libraz/formulon';
-import { attemptWrite, orFallback } from './result.js';
+import { attemptWrite, orFallback, orFallbackEdit } from './result.js';
 import type { EngineCapabilities } from './types.js';
 import type { WorkbookHandle } from './workbook-handle.js';
 import { assertAlive, internals, ws } from './workbook-handle-internals.js';
@@ -132,7 +132,7 @@ export abstract class WorkbookHandleDrawingObjectsMethods {
     if (!this.capabilities.slicers) return null;
     const target = workbookTableAt(internals(this).wb, table);
     if (!target) return null;
-    return orFallback(null, () => ws(this, sheet).addSlicer(target, column, spec).objectId);
+    return orFallbackEdit(null, () => ws(this, sheet).addSlicer(target, column, spec).objectId);
   }
 
   updateSlicer(sheet: number, index: number, patch: EngineSlicerPatch): boolean {

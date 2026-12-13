@@ -7,7 +7,7 @@ import type {
 } from '@libraz/formulon';
 import { formatA1Range, rangeOfRect } from './address.js';
 import { parseRangeRef as parseTableRef } from './range-resolver.js';
-import { attemptWrite, orFallback } from './result.js';
+import { attemptWrite, orFallback, orFallbackEdit } from './result.js';
 import type {
   Addr,
   CellValue,
@@ -190,7 +190,7 @@ export abstract class WorkbookHandleTablesMethods {
   createTable(sheet: number, input: TableInput): number {
     assertAlive(this);
     if (!this.capabilities.tableMutate) return -1;
-    const created = orFallback(null, () => ws(this, sheet).addTable(input));
+    const created = orFallbackEdit(null, () => ws(this, sheet).addTable(input));
     return created ? workbookTables(wb(this)).indexOf(created) : -1;
   }
 

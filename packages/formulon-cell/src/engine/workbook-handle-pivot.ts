@@ -40,7 +40,7 @@ import {
   toFilterInput,
   toFilterSpec,
 } from './pivot-engine-codec.js';
-import { isFormulonError, orFallback } from './result.js';
+import { isFormulonError, orFallback, orFallbackEdit } from './result.js';
 import { type SpillOccupantSource, spillBlockers, spillOccupancy } from './spill-blockers.js';
 import type {
   Addr,
@@ -495,7 +495,7 @@ export abstract class WorkbookHandlePivotMethods {
   setPivotCacheWorksheetSource(cacheId: number, source: PivotWorksheetSourceInput | null): boolean {
     assertAlive(this);
     if (!this.capabilities.pivotCacheSource) return false;
-    return orFallback(false, () => {
+    return orFallbackEdit(false, () => {
       cacheOf(this, cacheId).setWorksheetSource(source);
       return true;
     });
@@ -553,13 +553,13 @@ export abstract class WorkbookHandlePivotMethods {
   addPivotCacheField(cacheId: number, name: string): number {
     assertAlive(this);
     if (!this.capabilities.pivotTableMutate) return -1;
-    return orFallback(-1, () => cacheOf(this, cacheId).addField(name));
+    return orFallbackEdit(-1, () => cacheOf(this, cacheId).addField(name));
   }
 
   clearPivotCacheFields(cacheId: number): boolean {
     assertAlive(this);
     if (!this.capabilities.pivotTableMutate) return false;
-    return orFallback(false, () => {
+    return orFallbackEdit(false, () => {
       cacheOf(this, cacheId).clearFields();
       return true;
     });
@@ -568,7 +568,7 @@ export abstract class WorkbookHandlePivotMethods {
   addPivotCacheSharedItem(cacheId: number, fieldIdx: number, value: CellValue): boolean {
     assertAlive(this);
     if (!this.capabilities.pivotTableMutate) return false;
-    return orFallback(false, () => {
+    return orFallbackEdit(false, () => {
       cacheOf(this, cacheId).addFieldSharedItem(fieldIdx, toCacheValue(value));
       return true;
     });
@@ -577,7 +577,7 @@ export abstract class WorkbookHandlePivotMethods {
   clearPivotCacheSharedItems(cacheId: number, fieldIdx: number): boolean {
     assertAlive(this);
     if (!this.capabilities.pivotTableMutate) return false;
-    return orFallback(false, () => {
+    return orFallbackEdit(false, () => {
       cacheOf(this, cacheId).clearFieldSharedItems(fieldIdx);
       return true;
     });
@@ -586,13 +586,13 @@ export abstract class WorkbookHandlePivotMethods {
   addPivotCacheRecord(cacheId: number): number {
     assertAlive(this);
     if (!this.capabilities.pivotTableMutate) return -1;
-    return orFallback(-1, () => cacheOf(this, cacheId).addRecord());
+    return orFallbackEdit(-1, () => cacheOf(this, cacheId).addRecord());
   }
 
   clearPivotCacheRecords(cacheId: number): boolean {
     assertAlive(this);
     if (!this.capabilities.pivotTableMutate) return false;
-    return orFallback(false, () => {
+    return orFallbackEdit(false, () => {
       cacheOf(this, cacheId).clearRecords();
       return true;
     });
@@ -606,7 +606,7 @@ export abstract class WorkbookHandlePivotMethods {
   ): boolean {
     assertAlive(this);
     if (!this.capabilities.pivotTableMutate) return false;
-    return orFallback(false, () => {
+    return orFallbackEdit(false, () => {
       cacheOf(this, cacheId).setRecordValue(recordIdx, fieldIdx, toCacheValue(value));
       return true;
     });
@@ -620,7 +620,7 @@ export abstract class WorkbookHandlePivotMethods {
   ): number {
     assertAlive(this);
     if (!this.capabilities.pivotTableMutate) return -1;
-    return orFallback(
+    return orFallbackEdit(
       -1,
       () =>
         rawWb(this)
@@ -792,7 +792,7 @@ export abstract class WorkbookHandlePivotMethods {
   removePivotTable(sheet: number, pivotIdx: number): boolean {
     assertAlive(this);
     if (!this.capabilities.pivotTableMutate) return false;
-    return orFallback(false, () => {
+    return orFallbackEdit(false, () => {
       rawWb(this).sheet(sheet).removePivot(pivotIdx);
       return true;
     });
@@ -801,7 +801,7 @@ export abstract class WorkbookHandlePivotMethods {
   renamePivotTable(sheet: number, pivotIdx: number, name: string): boolean {
     assertAlive(this);
     if (!this.capabilities.pivotTableMutate) return false;
-    return orFallback(false, () => {
+    return orFallbackEdit(false, () => {
       pivotOf(this, sheet, pivotIdx).rename(name);
       return true;
     });
@@ -815,7 +815,7 @@ export abstract class WorkbookHandlePivotMethods {
   ): boolean {
     assertAlive(this);
     if (!this.capabilities.pivotTableMutate) return false;
-    return orFallback(false, () => {
+    return orFallbackEdit(false, () => {
       pivotOf(this, sheet, pivotIdx).setAnchor({ row: anchor.row, col: anchor.col });
       return true;
     });
@@ -829,7 +829,7 @@ export abstract class WorkbookHandlePivotMethods {
   ): boolean {
     assertAlive(this);
     if (!this.capabilities.pivotTableMutate) return false;
-    return orFallback(false, () => {
+    return orFallbackEdit(false, () => {
       pivotOf(this, sheet, pivotIdx).updateGrandTotals({ rows: rowsEnabled, columns: colsEnabled });
       return true;
     });
@@ -853,7 +853,7 @@ export abstract class WorkbookHandlePivotMethods {
   updatePivotOptions(sheet: number, pivotIdx: number, patch: PivotOptionsPatch): boolean {
     assertAlive(this);
     if (!this.capabilities.pivotTableMutate) return false;
-    return orFallback(false, () => {
+    return orFallbackEdit(false, () => {
       pivotOf(this, sheet, pivotIdx).updateOptions(patch);
       return true;
     });
@@ -870,7 +870,7 @@ export abstract class WorkbookHandlePivotMethods {
   updatePivotCacheOptions(sheet: number, pivotIdx: number, patch: PivotCacheOptionsPatch): boolean {
     assertAlive(this);
     if (!this.capabilities.pivotTableMutate) return false;
-    return orFallback(false, () => {
+    return orFallbackEdit(false, () => {
       pivotOf(this, sheet, pivotIdx).cache().updateOptions(patch);
       return true;
     });
@@ -885,7 +885,7 @@ export abstract class WorkbookHandlePivotMethods {
   setPivotReportLayout(sheet: number, pivotIdx: number, layout: PivotReportLayout): boolean {
     assertAlive(this);
     if (!this.capabilities.pivotReportLayout) return false;
-    return orFallback(false, () => {
+    return orFallbackEdit(false, () => {
       pivotOf(this, sheet, pivotIdx).setReportLayout(layout);
       return true;
     });
@@ -902,7 +902,7 @@ export abstract class WorkbookHandlePivotMethods {
   addPivotField(sheet: number, pivotIdx: number, spec: PivotFieldSpec): number {
     assertAlive(this);
     if (!this.capabilities.pivotTableMutate) return -1;
-    return orFallback(-1, () => {
+    return orFallbackEdit(-1, () => {
       const pivot = pivotOf(this, sheet, pivotIdx);
       const index = pivot.listFields().findIndex((f) => f.sourceName === spec.sourceName);
       if (index < 0) return -1;
@@ -919,7 +919,7 @@ export abstract class WorkbookHandlePivotMethods {
   clearPivotFields(sheet: number, pivotIdx: number): boolean {
     assertAlive(this);
     if (!this.capabilities.pivotTableMutate) return false;
-    return orFallback(false, () => {
+    return orFallbackEdit(false, () => {
       pivotOf(this, sheet, pivotIdx).clearFields();
       return true;
     });
@@ -935,7 +935,7 @@ export abstract class WorkbookHandlePivotMethods {
   ): boolean {
     assertAlive(this);
     if (!this.capabilities.pivotTableMutate) return false;
-    return orFallback(false, () => {
+    return orFallbackEdit(false, () => {
       pivotOf(this, sheet, pivotIdx).setFieldAxis(fieldIdx, axis);
       return true;
     });
@@ -950,7 +950,7 @@ export abstract class WorkbookHandlePivotMethods {
   ): boolean {
     assertAlive(this);
     if (!this.capabilities.pivotTableMutate) return false;
-    return orFallback(false, () => {
+    return orFallbackEdit(false, () => {
       pivotOf(this, sheet, pivotIdx).updateField(fieldIdx, {
         sortOrder: order,
         sortByField: byField || null,
@@ -967,7 +967,7 @@ export abstract class WorkbookHandlePivotMethods {
   ): boolean {
     assertAlive(this);
     if (!this.capabilities.pivotTableMutate) return false;
-    return orFallback(false, () => {
+    return orFallbackEdit(false, () => {
       pivotOf(this, sheet, pivotIdx).updateField(fieldIdx, { subtotalTop: top });
       return true;
     });
@@ -986,7 +986,7 @@ export abstract class WorkbookHandlePivotMethods {
   ): boolean {
     assertAlive(this);
     if (!this.capabilities.pivotTableMutate) return false;
-    return orFallback(false, () => {
+    return orFallbackEdit(false, () => {
       pivotOf(this, sheet, pivotIdx).addFieldItem(fieldIdx, name, { visible });
       return true;
     });
@@ -1004,7 +1004,7 @@ export abstract class WorkbookHandlePivotMethods {
   ): boolean {
     assertAlive(this);
     if (!this.capabilities.pivotItemByCacheIndex) return false;
-    return orFallback(false, () => {
+    return orFallbackEdit(false, () => {
       pivotOf(this, sheet, pivotIdx).addFieldItem(fieldIdx, { cacheIndex }, { visible });
       return true;
     });
@@ -1013,7 +1013,7 @@ export abstract class WorkbookHandlePivotMethods {
   clearPivotFieldItems(sheet: number, pivotIdx: number, fieldIdx: number): boolean {
     assertAlive(this);
     if (!this.capabilities.pivotTableMutate) return false;
-    return orFallback(false, () => {
+    return orFallbackEdit(false, () => {
       pivotOf(this, sheet, pivotIdx).clearFieldItems(fieldIdx);
       return true;
     });
@@ -1029,7 +1029,7 @@ export abstract class WorkbookHandlePivotMethods {
   ): boolean {
     assertAlive(this);
     if (!this.capabilities.pivotTableMutate) return false;
-    return orFallback(false, () => {
+    return orFallbackEdit(false, () => {
       pivotOf(this, sheet, pivotIdx).updateFieldItem(fieldIdx, itemIdx, { showDetail: show });
       return true;
     });
@@ -1044,7 +1044,7 @@ export abstract class WorkbookHandlePivotMethods {
   ): boolean {
     assertAlive(this);
     if (!this.capabilities.pivotTableMutate) return false;
-    return orFallback(false, () => {
+    return orFallbackEdit(false, () => {
       pivotOf(this, sheet, pivotIdx).updateField(fieldIdx, { showDetail: show });
       return true;
     });
@@ -1059,7 +1059,7 @@ export abstract class WorkbookHandlePivotMethods {
   ): boolean {
     assertAlive(this);
     if (!this.capabilities.pivotTableMutate) return false;
-    return orFallback(false, () => {
+    return orFallbackEdit(false, () => {
       pivotOf(this, sheet, pivotIdx).updateFieldItem(fieldIdx, itemIdx, { visible });
       return true;
     });
@@ -1073,7 +1073,7 @@ export abstract class WorkbookHandlePivotMethods {
   ): boolean {
     assertAlive(this);
     if (!this.capabilities.pivotTableMutate) return false;
-    return orFallback(false, () => {
+    return orFallbackEdit(false, () => {
       const pivot = pivotOf(this, sheet, pivotIdx);
       const current = pivot.getField(fieldIdx).subtotalFunctions;
       pivot.setFieldSubtotalFunctions(fieldIdx, [...current, agg]);
@@ -1084,7 +1084,7 @@ export abstract class WorkbookHandlePivotMethods {
   clearPivotFieldSubtotalFns(sheet: number, pivotIdx: number, fieldIdx: number): boolean {
     assertAlive(this);
     if (!this.capabilities.pivotTableMutate) return false;
-    return orFallback(false, () => {
+    return orFallbackEdit(false, () => {
       pivotOf(this, sheet, pivotIdx).setFieldSubtotalFunctions(fieldIdx, []);
       return true;
     });
@@ -1108,7 +1108,7 @@ export abstract class WorkbookHandlePivotMethods {
   ): boolean {
     assertAlive(this);
     if (!this.capabilities.pivotTableMutate) return false;
-    return orFallback(false, () => {
+    return orFallbackEdit(false, () => {
       const start = dateBound(this, bounds.startSerial, bounds.startYear, 'start');
       const end = dateBound(this, bounds.endSerial, bounds.endYear, 'end');
       pivotOf(this, sheet, pivotIdx).setFieldDateGroup(fieldIdx, {
@@ -1125,7 +1125,7 @@ export abstract class WorkbookHandlePivotMethods {
   clearPivotFieldDateGroup(sheet: number, pivotIdx: number, fieldIdx: number): boolean {
     assertAlive(this);
     if (!this.capabilities.pivotTableMutate) return false;
-    return orFallback(false, () => {
+    return orFallbackEdit(false, () => {
       pivotOf(this, sheet, pivotIdx).setFieldDateGroup(fieldIdx, null);
       return true;
     });
@@ -1140,7 +1140,7 @@ export abstract class WorkbookHandlePivotMethods {
   ): boolean {
     assertAlive(this);
     if (!this.capabilities.pivotTableMutate) return false;
-    return orFallback(false, () => {
+    return orFallbackEdit(false, () => {
       pivotOf(this, sheet, pivotIdx).setFieldNumericGroup(
         fieldIdx,
         group === null
@@ -1163,7 +1163,7 @@ export abstract class WorkbookHandlePivotMethods {
   ): boolean {
     assertAlive(this);
     if (!this.capabilities.pivotTableMutate) return false;
-    return orFallback(false, () => {
+    return orFallbackEdit(false, () => {
       pivotOf(this, sheet, pivotIdx).updateField(fieldIdx, {
         numberFormat: format.trim() || null,
       });
@@ -1174,7 +1174,7 @@ export abstract class WorkbookHandlePivotMethods {
   setPivotRowFieldOrder(sheet: number, pivotIdx: number, indices: readonly number[]): boolean {
     assertAlive(this);
     if (!this.capabilities.pivotTableMutate) return false;
-    return orFallback(false, () => {
+    return orFallbackEdit(false, () => {
       pivotOf(this, sheet, pivotIdx).setRowFieldOrder(indices);
       return true;
     });
@@ -1183,7 +1183,7 @@ export abstract class WorkbookHandlePivotMethods {
   setPivotColFieldOrder(sheet: number, pivotIdx: number, indices: readonly number[]): boolean {
     assertAlive(this);
     if (!this.capabilities.pivotTableMutate) return false;
-    return orFallback(false, () => {
+    return orFallbackEdit(false, () => {
       pivotOf(this, sheet, pivotIdx).setColumnFieldOrder(indices);
       return true;
     });
@@ -1198,7 +1198,7 @@ export abstract class WorkbookHandlePivotMethods {
   addPivotDataField(sheet: number, pivotIdx: number, spec: PivotDataFieldSpec): number {
     assertAlive(this);
     if (!this.capabilities.pivotTableMutate) return -1;
-    return orFallback(-1, () =>
+    return orFallbackEdit(-1, () =>
       pivotOf(this, sheet, pivotIdx).addDataField(toDataFieldInput(spec)),
     );
   }
@@ -1211,7 +1211,7 @@ export abstract class WorkbookHandlePivotMethods {
   ): boolean {
     assertAlive(this);
     if (!this.capabilities.pivotTableMutate) return false;
-    return orFallback(false, () => {
+    return orFallbackEdit(false, () => {
       pivotOf(this, sheet, pivotIdx).setDataField(dataFieldIdx, toDataFieldInput(spec));
       return true;
     });
@@ -1220,7 +1220,7 @@ export abstract class WorkbookHandlePivotMethods {
   clearPivotDataFields(sheet: number, pivotIdx: number): boolean {
     assertAlive(this);
     if (!this.capabilities.pivotTableMutate) return false;
-    return orFallback(false, () => {
+    return orFallbackEdit(false, () => {
       pivotOf(this, sheet, pivotIdx).clearDataFields();
       return true;
     });
@@ -1235,7 +1235,7 @@ export abstract class WorkbookHandlePivotMethods {
   addPivotFilter(sheet: number, pivotIdx: number, spec: PivotFilterSpec): boolean {
     assertAlive(this);
     if (!this.capabilities.pivotTableMutate) return false;
-    return orFallback(false, () => {
+    return orFallbackEdit(false, () => {
       pivotOf(this, sheet, pivotIdx).addFilter(toFilterInput(spec));
       return true;
     });
@@ -1244,7 +1244,7 @@ export abstract class WorkbookHandlePivotMethods {
   clearPivotFilters(sheet: number, pivotIdx: number): boolean {
     assertAlive(this);
     if (!this.capabilities.pivotTableMutate) return false;
-    return orFallback(false, () => {
+    return orFallbackEdit(false, () => {
       pivotOf(this, sheet, pivotIdx).clearFilters();
       return true;
     });
@@ -1253,7 +1253,7 @@ export abstract class WorkbookHandlePivotMethods {
   removePivotFilter(sheet: number, pivotIdx: number, filterIdx: number): boolean {
     assertAlive(this);
     if (!this.capabilities.pivotTableMutate) return false;
-    return orFallback(false, () => {
+    return orFallbackEdit(false, () => {
       pivotOf(this, sheet, pivotIdx).removeFilter(filterIdx);
       return true;
     });

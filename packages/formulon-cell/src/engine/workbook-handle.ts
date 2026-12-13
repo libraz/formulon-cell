@@ -26,6 +26,7 @@ import {
   isEditApplied,
   isFormulonError,
   orFallback,
+  orFallbackEdit,
   withWriteHook,
 } from './result.js';
 import { sheetHasCells } from './sheet-kind.js';
@@ -249,6 +250,10 @@ export class WorkbookHandle {
    *  or null while the engine holds the workbook's own mode. */
   private batchCalcMode: CalcModeCode | null = null;
 
+  /** Value events of writes made while a batch holds Manual: announced once the batch's
+   *  calculation has run, so no observer sees a pre-calculation value. */
+  private heldValueEvents: Extract<ChangeEvent, { kind: 'value' }>[] = [];
+
   /** Cells written since the last recalc pass — the `recalc` event's payload. */
   private dirtySinceRecalc = new Set<string>();
 
@@ -378,7 +383,7 @@ export class WorkbookHandle {
   addSheet(name?: string): number {
     this.assertAlive();
     const proposed = name ?? this.uniqueSheetName();
-    const idx = orFallback(-1, () => this.wb.addSheet(proposed).index);
+    const idx = orFallbackEdit(-1, () => this.wb.addSheet(proposed).index);
     if (idx < 0) return -1;
     this.emit({ kind: 'sheet-add', index: idx, name: proposed });
     return idx;
@@ -429,6 +434,7 @@ export class WorkbookHandle {
     if (!Number.isInteger(before) || before < 0 || before > count) return -1;
     let index: number;
     let copied: string;
+    this.beforeEngineWrite();
     try {
       const sheet = this.wb.copySheet(source, {
         insertBefore: before,
@@ -781,9 +787,22 @@ export class WorkbookHandle {
    *  reference the engine calculates the batch's writes as it does. */
   private restoreBatchCalcMode(): void {
     const mode = this.batchCalcMode;
-    if (mode === null) return;
-    this.batchCalcMode = null;
-    this.wb.setCalcMode(mode as CalcMode);
+    if (mode !== null) {
+      this.batchCalcMode = null;
+      this.wb.setCalcMode(mode as CalcMode);
+    }
+    this.releaseHeldValues();
+  }
+
+  /** Announces the held value events in write order, each with the cell's value as it reads now. */
+  private releaseHeldValues(): void {
+    const held = this.heldValueEvents;
+    if (held.length === 0) return;
+    this.heldValueEvents = [];
+    const sheets = this.wb.sheetCount;
+    for (const e of held) {
+      this.emit(e.addr.sheet < sheets ? { ...e, next: this.getValue(e.addr) } : e);
+    }
   }
 
   private settleBatchedRecalc(): void {
@@ -1372,6 +1391,10 @@ export class WorkbookHandle {
     if (e.kind === 'value' && this.changeTrackers.length > 0 && !this.replaying) {
       const key = addrKey(e.addr);
       for (const tracker of this.changeTrackers) if (!tracker.has(key)) tracker.set(key, null);
+    }
+    if (e.kind === 'value' && this.batchCalcMode !== null) {
+      this.heldValueEvents.push(e);
+      return;
     }
     // Events are emitted only after the engine commit. Listener failures must
     // therefore stay isolated from the committed workbook and from siblings.

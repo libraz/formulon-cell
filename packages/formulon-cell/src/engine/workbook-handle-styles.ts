@@ -13,7 +13,7 @@ import {
 } from '@libraz/formulon';
 import { rectOfRange } from './address.js';
 import { computeNamedCellStyles, type NamedCellStyle } from './cell-styles-meta.js';
-import { orFallback } from './result.js';
+import { orFallback, orFallbackEdit } from './result.js';
 import { completeBorderRecord, completeFillRecord, completeFontRecord } from './style-records.js';
 import type {
   Addr,
@@ -454,7 +454,7 @@ export abstract class WorkbookHandleStylesMethods {
     assertAlive(this);
     if (!this.capabilities.workbookTheme) return false;
     themeCache.delete(this);
-    return orFallback(false, () => {
+    return orFallbackEdit(false, () => {
       wb(this).setThemeFonts({ ...fonts });
       return true;
     });

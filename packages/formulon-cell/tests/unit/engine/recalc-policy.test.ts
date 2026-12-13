@@ -315,3 +315,57 @@ describe('calculations per action without a circular reference', () => {
     wb.dispose();
   });
 });
+
+describe('value events of writes inside a batch', () => {
+  const valueEvents = (wb: WorkbookHandle): { addr: string; next: unknown }[] => {
+    const seen: { addr: string; next: unknown }[] = [];
+    wb.subscribe((e: ChangeEvent) => {
+      if (e.kind === 'value') seen.push({ addr: `${e.addr.row}:${e.addr.col}`, next: e.next });
+    });
+    return seen;
+  };
+
+  it('announces a formula written in a batch once, with its calculated value', async () => {
+    const wb = await newWb();
+    wb.setNumber(A1, 4);
+    const seen = valueEvents(wb);
+    wb.withBatchedRecalc(() => {
+      wb.setFormula(NEAR, '=A1*2');
+      expect(seen).toEqual([]);
+    });
+    expect(seen).toEqual([{ addr: '1:1', next: { kind: 'number', value: 8 } }]);
+    wb.dispose();
+  });
+
+  it('announces one event per write, in write order', async () => {
+    const wb = await newWb();
+    const seen = valueEvents(wb);
+    wb.withBatchedRecalc(() => {
+      wb.setNumber(A1, 1);
+      wb.setFormula(NEAR, '=A1+1');
+      wb.setNumber(A1, 5);
+    });
+    expect(seen).toEqual([
+      { addr: '0:0', next: { kind: 'number', value: 5 } },
+      { addr: '1:1', next: { kind: 'number', value: 6 } },
+      { addr: '0:0', next: { kind: 'number', value: 5 } },
+    ]);
+    wb.dispose();
+  });
+
+  it('announces the once-advanced value of an iterating cycle', async () => {
+    const wb = await newWb();
+    const B1: Addr = { sheet: 0, row: 0, col: 1 };
+    expect(wb.setIterative(true, 1, 0.001)).toBe(true);
+    wb.setFormula(B1, '=A1');
+    const seen = valueEvents(wb);
+    wb.withBatchedRecalc(() => {
+      wb.setFormula(A1, '=B1+1');
+      wb.setNumber({ sheet: 0, row: 3, col: 3 }, 1);
+    });
+    const announced = seen.find((e) => e.addr === '0:0')?.next;
+    expect(announced).toEqual(wb.getValue(A1));
+    expect(seen).toHaveLength(2);
+    wb.dispose();
+  });
+});

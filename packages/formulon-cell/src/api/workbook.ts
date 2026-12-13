@@ -471,6 +471,7 @@ export class Workbook {
       const engineWb = state.handle.engineWorkbook();
       const target = engineWb.sheet(engineSheetRef(ref));
       const index = target.index;
+      state.handle.beforeEngineWrite();
       engineWb.removeSheet(target);
       state.sheets.delete(target);
       state.handle.noteSheetChange({ kind: 'sheet-remove', index });
@@ -851,6 +852,7 @@ export class Sheet {
     ctx.run(() => {
       const index = ctx.sheetEngine.index;
       const before = journaling(state) ? captureSheetName(ctx.handle, index) : null;
+      ctx.handle.beforeEngineWrite();
       ctx.sheetEngine.rename(newName);
       ctx.handle.noteSheetChange({ kind: 'sheet-rename', index, name: ctx.sheetEngine.name });
       const { parts } = state.batch.segment;
@@ -873,6 +875,7 @@ export class Sheet {
       const recording = journaling(state);
       if (recording) seal(state);
       const from = ctx.sheetEngine.index;
+      ctx.handle.beforeEngineWrite();
       ctx.sheetEngine.move(insertBefore === null ? null : engineSheetRef(insertBefore));
       const to = ctx.sheetEngine.index;
       ctx.handle.noteSheetChange({ kind: 'sheet-move', from, to });
@@ -1001,8 +1004,17 @@ interface MemberHost<C> {
   change<T>(ctx: C, kind: FacadeChangeKind, fn: () => T, journal?: JournalSpec): T;
 }
 
+const memberSpecs: { readonly hostId: string; readonly spec: MemberSpec<never> }[] = [];
+
+/** @internal Every installed member file, with the id of the host it went on. */
+export const installedMemberSpecs: readonly {
+  readonly hostId: string;
+  readonly spec: MemberSpec<never>;
+}[] = memberSpecs;
+
 /** Installs a member file's pass-through and hand-written members on a facade prototype. */
 const installMembers = <C>(host: MemberHost<C>, spec: MemberSpec<C>): void => {
+  memberSpecs.push({ hostId: host.id, spec: spec as MemberSpec<never> });
   const proto = host.proto as Record<string, Method>;
   for (const name of spec.read ?? []) {
     proto[name] = function (...args) {

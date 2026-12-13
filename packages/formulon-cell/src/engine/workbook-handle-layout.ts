@@ -641,6 +641,7 @@ export abstract class WorkbookHandleLayoutMethods {
     assertAlive(this);
     const target = ws(this, range.sheet);
     const rect = rectOfRange(range);
+    (this as unknown as WorkbookHandle).beforeEngineWrite();
     try {
       if (shift === CellShift.Down || shift === CellShift.Right) target.insertCells(rect, shift);
       else target.deleteCells(rect, shift);

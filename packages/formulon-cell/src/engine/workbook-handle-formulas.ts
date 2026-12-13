@@ -58,6 +58,7 @@ type WorkbookHandleInternals = SharedInternals & {
   module: Formulon;
   functionMetadataProvider: FunctionMetadataProvider | null;
   batchCalcMode: CalcModeCode | null;
+  releaseHeldValues(): void;
 };
 
 declare module './workbook-handle.js' {
@@ -559,6 +560,8 @@ export abstract class WorkbookHandleFormulasMethods {
       // The engine refuses a mode it does not know before anything changes.
       if (!isCalcModeCode(mode)) wb(this).setCalcMode(mode as CalcMode);
       self.batchCalcMode = mode === CALC_MODE_MANUAL ? null : mode;
+      // A workbook now in Manual shows its writes uncalculated, as they read already.
+      if (mode === CALC_MODE_MANUAL) self.releaseHeldValues();
       return;
     }
     const previous = wb(this).getCalcMode();

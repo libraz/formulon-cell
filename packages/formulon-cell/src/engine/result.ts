@@ -20,7 +20,8 @@ export function isEditApplied(e: unknown): boolean {
 const isRefusal = (e: unknown): e is FormulonError => isFormulonError(e) && !isEditApplied(e);
 
 /** `call()`, or `fallback` when the engine refuses it; any other error propagates, including
- *  a calculation failure after an applied edit. */
+ *  a calculation failure after an applied edit. For reads: an engine edit goes through
+ *  `orFallbackEdit`. */
 export function orFallback<T, F>(fallback: F, call: () => T): T | F {
   try {
     return call();
@@ -30,13 +31,20 @@ export function orFallback<T, F>(fallback: F, call: () => T): T | F {
   }
 }
 
+/** `orFallback` for a call that edits the workbook: the write hook runs first. */
+export function orFallbackEdit<T, F>(fallback: F, edit: () => T): T | F {
+  beforeWrite?.();
+  return orFallback(fallback, edit);
+}
+
 /** Outcome of an engine write: `status` is the engine code, or null when no engine call was made. */
 export type WriteResult = { ok: true } | { ok: false; status: StatusCode | null };
 
 let beforeWrite: (() => void) | null = null;
 
-/** Runs `fn` with `hook` called before each engine write made through `attemptWrite` and
- *  `attemptWriteStatus`; an inner scope's hook replaces the outer one until it returns. */
+/** Runs `fn` with `hook` called before each engine write made through `attemptWrite`,
+ *  `attemptWriteStatus` and `orFallbackEdit`; an inner scope's hook replaces the outer one until it
+ *  returns. */
 export function withWriteHook<T>(hook: () => void, fn: () => T): T {
   const outer = beforeWrite;
   beforeWrite = hook;

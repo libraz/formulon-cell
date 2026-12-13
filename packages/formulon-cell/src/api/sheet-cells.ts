@@ -203,7 +203,10 @@ function removeDataTable(ctx: SheetContext, ...args: unknown[]): void {
     typeof args[0] === 'string'
       ? ctx.cellAt(args[0])
       : ctx.cellAt({ row: args[0] as number, col: args[1] as number });
-  const remove = (): void => ctx.sheetEngine.removeDataTable(at.row, at.col);
+  const remove = (): void => {
+    ctx.handle.beforeEngineWrite();
+    ctx.sheetEngine.removeDataTable(at.row, at.col);
+  };
   const table = ctx.sheetEngine.getDataTable(at.row, at.col);
   if (table === null) ctx.run(remove);
   else ctx.rangeAnnounce(table.range, remove, { hostId: 'sheet', name: 'removeDataTable', args });

@@ -208,10 +208,15 @@ export const sheetAddedEntry = (
   undo: () =>
     handle.withBatchedRecalc(() => {
       const wb = handle.engineWorkbook();
+      handle.beforeEngineWrite();
       wb.removeSheet(wb.sheet(index));
       handle.noteSheetChange({ kind: 'sheet-remove', index });
     }),
-  redo: () => handle.withBatchedRecalc(() => handle.noteSheetChange(announce(repeat()))),
+  redo: () =>
+    handle.withBatchedRecalc(() => {
+      handle.beforeEngineWrite();
+      handle.noteSheetChange(announce(repeat()));
+    }),
 });
 
 const moveSheetTo = (handle: WorkbookHandle, from: number, to: number): void => {
@@ -219,6 +224,7 @@ const moveSheetTo = (handle: WorkbookHandle, from: number, to: number): void => 
   handle.withBatchedRecalc(() => {
     const wb = handle.engineWorkbook();
     const next = to > from ? to + 1 : to;
+    handle.beforeEngineWrite();
     wb.sheet(from).move(next >= wb.listSheets().length ? null : next);
     handle.noteSheetChange({ kind: 'sheet-move', from, to });
   });
