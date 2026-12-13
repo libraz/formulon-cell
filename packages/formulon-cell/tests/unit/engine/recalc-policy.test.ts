@@ -369,3 +369,20 @@ describe('value events of writes inside a batch', () => {
     wb.dispose();
   });
 });
+
+describe('a circular reference with iterative calculation off', () => {
+  it('keeps the previous values of the cycle and its readers instead of an error', async () => {
+    const wb = await newWb();
+    const B1: Addr = { sheet: 0, row: 0, col: 1 };
+    const D1: Addr = { sheet: 0, row: 0, col: 3 };
+    wb.setNumber(A1, 7);
+    wb.setFormula(B1, '=A1');
+    wb.setFormula(D1, '=B1*2');
+    wb.setFormula(A1, '=B1+1');
+    // A1's new formula has no previous value, so it reads 0; B1 and its reader keep theirs.
+    expect(wb.getValue(A1)).toEqual({ kind: 'number', value: 0 });
+    expect(wb.getValue(B1)).toEqual({ kind: 'number', value: 7 });
+    expect(wb.getValue(D1)).toEqual({ kind: 'number', value: 14 });
+    wb.dispose();
+  });
+});
