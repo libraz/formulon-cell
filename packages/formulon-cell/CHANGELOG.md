@@ -30,6 +30,7 @@ Requires `@libraz/formulon` 0.20.0. `@libraz/formulon-cell-react` and `@libraz/f
 - Conditional formatting: undoing an edit to a rule's thresholds, data-bar endpoints, icons or borders restores the rule, and editing a rule duplicated in Manage Rules no longer changes the rule it was copied from, so Cancel leaves the original as it was.
 - Charts and drawings: `selection.set`, `selection.extend` and `viewport.scrollTo` release a selected chart, shape or picture, so the Quick Analysis button appears for the new range.
 - Workbook swap: replacing the mounted workbook with `update({ workbook })` no longer leaves the previous workbook's merges, charts, drawing order and page setup on sheets other than the active one, or its named sheet views and sheet background pictures on the new workbook.
+- Disposal order: a mounted instance can be disposed, or given its next workbook, after the host has disposed the workbook it passed in. `dispose()` reports no error, and editor or formula-bar input left on the old workbook does not carry over to the new one.
 
 ## 0.15.3 — 2026-11-23
 
