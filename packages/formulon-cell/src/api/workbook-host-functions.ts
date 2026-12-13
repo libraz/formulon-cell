@@ -29,6 +29,11 @@ declare module './workbook.js' {
      * A registration is not an undo step and is not saved: a loaded copy keeps the formula and
      * its last value until the cell calculates again, as an edit or a full recalculation makes it,
      * and then reads `#NAME?`, unless the host registers the function on the loaded copy too.
+     *
+     * Throws `InvalidArgument` for a name that is not a function name (empty, leading digit or
+     * underscore, a space) or that the locale reads as a cell reference (`NOW2`, `R1C1`), and for
+     * a required parameter after an optional one. Throws `AlreadyExists` for the name of a
+     * built-in function, a reserved word such as `TRUE`, or a host function already registered.
      * @example
      * workbook.addHostFunction(
      *   { name: 'TAX', params: [{ name: 'amount' }] },
@@ -43,7 +48,7 @@ declare module './workbook.js' {
     /**
      * Removes the host function `name` resolves to. Cells that call it read `#NAME?` at once,
      * including cells still waiting for an ASYNC or STREAM result, whose late delivery then
-     * changes nothing. Not an undo step.
+     * changes nothing. Not an undo step. Throws `NotFound` when no host function has the name.
      */
     removeHostFunction(name: string): void;
     /** Removes every host function, as `removeHostFunction` removes one. Not an undo step. */

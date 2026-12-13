@@ -90,8 +90,8 @@ describe('Workbook function help', () => {
     expect(wb.functionCallAt('=Thrice(', 8)).toBeNull();
     expect(wb.functionCallAt('=Thrice(', 8, { sheet: 'Second' })).toMatchObject({ args: ['x'] });
     expect(wb.describeFunction('twice')).toEqual({
-      name: 'TWICE',
-      localizedName: 'TWICE',
+      name: 'Twice',
+      localizedName: 'Twice',
       args: ['x'],
       description: '',
     });

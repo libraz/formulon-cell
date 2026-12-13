@@ -892,14 +892,11 @@ export function createHostFeatureController(input: HostFeatureControllerInput): 
         break;
       case 'autocomplete': {
         if (s.fxAutocomplete !== input.autocompleteStub) return;
-        const customFunctions = workbookCustomFunctions(
-          input.wb,
-          () => input.store.getState().selection.active.sheet,
-          {
-            list: () => input.formulaRegistry.list(),
-            args: (name) => input.formulaRegistry.get(name)?.meta.args,
-          },
-        );
+        const editedSheet = () => input.store.getState().selection.active.sheet;
+        const customFunctions = workbookCustomFunctions(input.wb, editedSheet, {
+          list: () => input.formulaRegistry.list(),
+          args: (name) => input.formulaRegistry.get(name)?.meta.args,
+        });
         s.fxAutocomplete = attachAutocomplete({
           input: input.fxInput,
           onBeforeInsert: () => {
@@ -914,16 +911,20 @@ export function createHostFeatureController(input: HostFeatureControllerInput): 
             collectAutocompleteNames(
               input.wb().definedNames(),
               input.wb().getTables(),
-              input.store.getState().selection.active.sheet,
+              editedSheet(),
             ),
           ...customFunctions,
-          ...workbookAutocompleteCatalog(input.wb, customFunctions.getCustomFunctionArgs),
+          ...workbookAutocompleteCatalog(
+            input.wb,
+            editedSheet,
+            customFunctions.getCustomFunctionArgs,
+          ),
           groupNames: input.isMacPlatform,
           labels: strings.autocomplete,
         });
         s.fxArgHelper = attachArgHelper({
           input: input.fxInput,
-          ...workbookArgHelperCatalog(input.wb),
+          ...workbookArgHelperCatalog(input.wb, editedSheet),
           getCustomFunctionArgs: customFunctions.getCustomFunctionArgs,
           labels: strings.argHelper,
         });

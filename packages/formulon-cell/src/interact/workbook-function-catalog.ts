@@ -23,23 +23,26 @@ const inputCatalogLocale = (wb: WorkbookHandle): { tag: string; ordinal: Catalog
   return { tag, ordinal: catalogLocaleOrdinal(tag) };
 };
 
-const resolveFunctionName = (wb: WorkbookHandle, rawName: string): string =>
-  wb.canonicalizeFunctionName(rawName, inputCatalogLocale(wb).ordinal) ||
-  rawName.toLocaleUpperCase();
-
 /** The workbook's LAMBDA names visible from `sheet`, then its host functions a LAMBDA name does
- *  not shadow, keyed by the lower-cased name. */
+ *  not shadow, keyed by the lower-cased name. An optional parameter is labelled `[name]`, as a
+ *  built-in's is. */
 const workbookFunctions = (wb: WorkbookHandle, sheet: number) => {
   const out: Map<string, { name: string; params: string[]; description?: string }> =
     collectLambdaFunctions(wb.definedNames(), sheet);
   for (const fn of wb.hostFunctions()) {
     const key = fn.name.toLocaleLowerCase();
     if (out.has(key)) continue;
-    const params = fn.params.map((param) => param.name);
+    const params = fn.params.map((param) => (param.optional ? `[${param.name}]` : param.name));
     out.set(key, { name: fn.name, params, description: fn.description ?? undefined });
   }
   return out;
 };
+
+/** A built-in's canonical name, else a LAMBDA name or host function as the workbook spells it. */
+const resolveFunctionName = (wb: WorkbookHandle, sheet: number, rawName: string): string =>
+  wb.canonicalizeFunctionName(rawName, inputCatalogLocale(wb).ordinal) ||
+  workbookFunctions(wb, sheet).get(rawName.toLocaleLowerCase())?.name ||
+  rawName.toLocaleUpperCase();
 
 /** The custom functions a formula can call from the edited sheet: the host's registered
  *  hints, then the workbook's LAMBDA names and host functions with their parameters as argument
@@ -65,6 +68,7 @@ export function workbookCustomFunctions(
  *  swapped workbook is picked up without re-attaching. */
 export function workbookAutocompleteCatalog(
   getWb: () => WorkbookHandle,
+  getSheet: () => number,
   getCustomFunctionArgs: CustomFunctionArgs,
 ): Required<
   Pick<
@@ -85,7 +89,7 @@ export function workbookAutocompleteCatalog(
       const { ordinal } = inputCatalogLocale(wb);
       return names.map((name) => nativeFunctionName(wb, name, ordinal));
     },
-    resolveFunctionName: (rawName) => resolveFunctionName(getWb(), rawName),
+    resolveFunctionName: (rawName) => resolveFunctionName(getWb(), getSheet(), rawName),
     getListSeparator: () => functionListSeparator(getWb()),
     getFunctionDetails: (canonicalName) => {
       const wb = getWb();
@@ -104,6 +108,7 @@ export function workbookAutocompleteCatalog(
 /** Argument-helper deps backed by the workbook's function registry. */
 export function workbookArgHelperCatalog(
   getWb: () => WorkbookHandle,
+  getSheet: () => number,
 ): Required<
   Pick<ArgHelperDeps, 'getListSeparator' | 'getFunctionDisplayName' | 'resolveFunctionName'>
 > {
@@ -117,7 +122,7 @@ export function workbookArgHelperCatalog(
         nativeFunctionName(wb, canonicalName, ordinal)
       );
     },
-    resolveFunctionName: (rawName) => resolveFunctionName(getWb(), rawName),
+    resolveFunctionName: (rawName) => resolveFunctionName(getWb(), getSheet(), rawName),
   };
 }
 
@@ -151,8 +156,15 @@ export function workbookFunctionHelp(wb: WorkbookHandle, sheet: number) {
     () => sheet,
     NO_HINTS,
   );
-  const catalog = workbookAutocompleteCatalog(() => wb, custom.getCustomFunctionArgs);
-  const argCatalog = workbookArgHelperCatalog(() => wb);
+  const catalog = workbookAutocompleteCatalog(
+    () => wb,
+    () => sheet,
+    custom.getCustomFunctionArgs,
+  );
+  const argCatalog = workbookArgHelperCatalog(
+    () => wb,
+    () => sheet,
+  );
   const isBuiltIn = (name: string): boolean => (wb.functionNames() ?? []).includes(name);
   return {
     suggest(text: string, caret: number) {

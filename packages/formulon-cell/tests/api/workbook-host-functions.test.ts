@@ -85,6 +85,27 @@ describe('host function registration', () => {
     expect(wb.listHostFunctions()).toEqual([]);
   });
 
+  it('refuses names and parameter lists the TSDoc lists, and removal of an unknown name', async () => {
+    const wb = await createWorkbook();
+    wb.addHostFunction({ name: 'MINE' }, () => 1);
+    for (const name of ['', '1ABC', 'A B', '_X', 'R1C1']) {
+      expectFormulonError(() => wb.addHostFunction({ name }, () => 1), StatusCode.InvalidArgument);
+    }
+    expectFormulonError(
+      () =>
+        wb.addHostFunction(
+          { name: 'ORDER', params: [{ name: 'a', optional: true }, { name: 'b' }] },
+          () => 1,
+        ),
+      StatusCode.InvalidArgument,
+    );
+    for (const name of ['sum', 'TRUE', 'mine']) {
+      expectFormulonError(() => wb.addHostFunction({ name }, () => 1), StatusCode.AlreadyExists);
+    }
+    expectFormulonError(() => wb.removeHostFunction('NOPE'), StatusCode.NotFound);
+    expect(wb.listHostFunctions().map((fn) => fn.name)).toEqual(['MINE']);
+  });
+
   it('is no undo step in a mounted spreadsheet', async () => {
     const instance = await mountSheet();
     instance.workbook.addHostFunction({ name: 'ONE' }, () => 1);
@@ -261,17 +282,28 @@ describe('host functions in function help', () => {
     expect(wb.suggestFunctions('=zz', 3)?.names).toEqual(['ZZLAM', 'ZZTAX']);
     expect(wb.functionCallAt('=ZZTAX(1,', 9)).toEqual({
       name: 'ZZTAX',
-      args: ['amount', 'rate'],
+      args: ['amount', '[rate]'],
       argIndex: 1,
     });
     expect(wb.describeFunction('zztax')).toEqual({
       name: 'ZZTAX',
       localizedName: 'ZZTAX',
-      args: ['amount', 'rate'],
+      args: ['amount', '[rate]'],
       description: 'Tax on an amount',
     });
     wb.removeHostFunction('ZZTAX');
     expect(wb.describeFunction('ZZTAX')).toBeNull();
+  });
+
+  it('reports a host function and a LAMBDA name by the spelling the workbook holds', async () => {
+    const wb = await createWorkbook();
+    wb.addHostFunction({ name: 'Later', params: [{ name: 'n' }] }, () => 1);
+    wb.setDefinedName({ name: 'TwiceOf', formula: '=LAMBDA(x, x*2)', scope: null });
+    expect(wb.suggestFunctions('=lat', 4)?.names).toContain('Later');
+    expect(wb.functionCallAt('=later(1', 8)).toMatchObject({ name: 'Later', args: ['n'] });
+    expect(wb.describeFunction('LATER')).toMatchObject({ name: 'Later', localizedName: 'Later' });
+    expect(wb.functionCallAt('=TWICEOF(1', 10)).toMatchObject({ name: 'TwiceOf', args: ['x'] });
+    expect(wb.describeFunction('twiceof')).toMatchObject({ name: 'TwiceOf', args: ['x'] });
   });
 
   it('lets a LAMBDA name of the same spelling shadow the host function', async () => {

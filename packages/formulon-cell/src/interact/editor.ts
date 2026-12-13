@@ -1116,13 +1116,20 @@ export class InlineEditor {
       getColumnValues: (sheet, col, beforeRow) =>
         pickListValues(this.deps.wb.cells(sheet), col, beforeRow),
       ...customFunctions,
-      ...workbookAutocompleteCatalog(() => this.deps.wb, customFunctions.getCustomFunctionArgs),
+      ...workbookAutocompleteCatalog(
+        () => this.deps.wb,
+        () => addr.sheet,
+        customFunctions.getCustomFunctionArgs,
+      ),
       groupNames: () => this.isMacPlatform(),
       labels: this.deps.getLabels?.().autocomplete,
     });
     this.argHelper = attachArgHelper({
       input,
-      ...workbookArgHelperCatalog(() => this.deps.wb),
+      ...workbookArgHelperCatalog(
+        () => this.deps.wb,
+        () => addr.sheet,
+      ),
       getCustomFunctionArgs: customFunctions.getCustomFunctionArgs,
       labels: this.deps.getLabels?.().argHelper,
     });

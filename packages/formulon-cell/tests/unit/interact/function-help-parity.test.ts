@@ -29,7 +29,11 @@ const editorList = (wb: WorkbookHandle, sheet: number, text: string): string[] =
   const handle = attachAutocomplete({
     input,
     ...custom,
-    ...workbookAutocompleteCatalog(() => wb, custom.getCustomFunctionArgs),
+    ...workbookAutocompleteCatalog(
+      () => wb,
+      () => sheet,
+      custom.getCustomFunctionArgs,
+    ),
   });
   handles.push(handle);
   handle.refresh();
