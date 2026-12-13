@@ -21,7 +21,7 @@ import {
 } from './function-locale.js';
 import type { LoadOptions } from './loader.js';
 import { isUsingStub, loadFormulon } from './loader.js';
-import { attemptWrite, isFormulonError, orFallback } from './result.js';
+import { attemptWrite, isEditApplied, isFormulonError, orFallback } from './result.js';
 import { sheetHasCells } from './sheet-kind.js';
 import { engineProfileIdFor, type SpreadsheetPlatform } from './spreadsheet-profile.js';
 import { StoreMirror } from './store-mirror.js';
@@ -488,56 +488,74 @@ export class WorkbookHandle {
 
   setNumber(a: Addr, value: number): void {
     this.assertAlive();
-    this.withJournal(a, () => {
-      this.ws(a.sheet).setNumber(a.row, a.col, value);
-      this.scheduleRecalc(a);
-      this.emit({ kind: 'value', addr: a, next: { kind: 'number', value } });
-    });
+    this.writeCell(
+      a,
+      () => this.ws(a.sheet).setNumber(a.row, a.col, value),
+      () => ({ kind: 'number', value }),
+    );
   }
 
   setText(a: Addr, value: string): void {
     this.assertAlive();
-    this.withJournal(a, () => {
-      this.ws(a.sheet).setText(a.row, a.col, value);
-      this.scheduleRecalc(a);
-      this.emit({ kind: 'value', addr: a, next: { kind: 'text', value } });
-    });
+    this.writeCell(
+      a,
+      () => this.ws(a.sheet).setText(a.row, a.col, value),
+      () => ({ kind: 'text', value }),
+    );
   }
 
   setBool(a: Addr, value: boolean): void {
     this.assertAlive();
-    this.withJournal(a, () => {
-      this.ws(a.sheet).setBool(a.row, a.col, value);
-      this.scheduleRecalc(a);
-      this.emit({ kind: 'value', addr: a, next: { kind: 'bool', value } });
-    });
+    this.writeCell(
+      a,
+      () => this.ws(a.sheet).setBool(a.row, a.col, value),
+      () => ({ kind: 'bool', value }),
+    );
   }
 
   setError(a: Addr, errorCode: number): void {
     this.assertAlive();
-    this.withJournal(a, () => {
-      this.ws(a.sheet).setError(a.row, a.col, errorCode as ErrorCode);
-      this.scheduleRecalc(a);
-      this.emit({ kind: 'value', addr: a, next: this.getValue(a) });
-    });
+    this.writeCell(
+      a,
+      () => this.ws(a.sheet).setError(a.row, a.col, errorCode as ErrorCode),
+      () => this.getValue(a),
+    );
   }
 
   setBlank(a: Addr): void {
     this.assertAlive();
-    this.withJournal(a, () => {
-      this.ws(a.sheet).setBlank(a.row, a.col);
-      this.scheduleRecalc(a);
-      this.emit({ kind: 'value', addr: a, next: { kind: 'blank' } });
-    });
+    this.writeCell(
+      a,
+      () => this.ws(a.sheet).setBlank(a.row, a.col),
+      () => ({ kind: 'blank' }),
+    );
   }
 
   setFormula(a: Addr, formula: string): void {
     this.assertAlive();
+    this.writeCell(
+      a,
+      () => this.ws(a.sheet).setFormula(a.row, a.col, this.formulaForEngine(formula)),
+      () => this.getValue(a),
+    );
+  }
+
+  /** One journaled cell write: the engine write, its recalc and the value event. A calculation
+   *  that fails after the engine kept the write still journals and announces it, then throws. */
+  private writeCell(a: Addr, write: () => void, next: () => CellValue): void {
+    let calcFailure: unknown = null;
     this.withJournal(a, () => {
-      this.ws(a.sheet).setFormula(a.row, a.col, this.formulaForEngine(formula));
-      this.scheduleRecalc(a);
-      this.emit({ kind: 'value', addr: a, next: this.getValue(a) });
+      try {
+        write();
+      } catch (e) {
+        if (!isEditApplied(e)) throw e;
+        calcFailure = e;
+      }
+      if (calcFailure === null) this.scheduleRecalc(a);
+      else this.dirtySinceRecalc.add(addrKey(a));
+      this.emit({ kind: 'value', addr: a, next: next() });
     });
+    if (calcFailure !== null) throw calcFailure;
   }
 
   /**
