@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+
 import { expect, type Page, test } from '@playwright/test';
 
 import type { E2eProbes } from '../../../apps/demo-shared/e2e-probes.js';
@@ -17,6 +19,13 @@ const parkPointer = async (page: Page): Promise<void> => {
   await expect(page.locator('.fc-tb__screen-tip:visible')).toHaveCount(0);
   await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)));
 };
+
+const UNDECLARED_DEFAULT_ROW_FIXTURE = new URL(
+  '../fixtures/row-height/undeclared-default-row.xlsx',
+  import.meta.url,
+);
+/** Width of the row-number strip left of column A at 100% zoom with two-digit rows. */
+const ROW_NUMBER_STRIP_PX = 31;
 
 const snapshotDemo = async (
   page: Page,
@@ -850,6 +859,35 @@ export async function runExcelChromeVisualScenario(page: Page): Promise<void> {
     await setRibbonDisplayMode(page, 'full');
     await expectWorkbookSurfaceChrome(page);
     await snapshotDemo(page, 'excel-chrome-home-full-mobile-390');
+  });
+
+  // A loaded sheet that declares no default row height lays its rows out at the
+  // engine's Normal-font height: 15 pt, 20 px on the default en profile.
+  await test.step('undeclared default row height', async () => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await sp.mount({ locale: 'en' });
+    await sp.expectNoStub();
+    const data = [...readFileSync(UNDECLARED_DEFAULT_ROW_FIXTURE)];
+    await page.evaluate(async (bytes) => {
+      const w = window as unknown as { __fcInst: SpreadsheetInstance; __fcProbes: E2eProbes };
+      const next = await w.__fcProbes['api/workbook'].Workbook.load(new Uint8Array(bytes), {
+        locale: 'en',
+        platform: 'default',
+      });
+      if (next.engine !== 'wasm') throw new Error('Load must use the real WASM engine');
+      w.__fcInst.update({ workbook: next });
+    }, data);
+    await parkPointer(page);
+    // Shot at the row-number strip alone: gridlines fall under the per-pixel
+    // threshold, so the numbers carry the row geometry and any wider crop dilutes them.
+    const grid = await page.locator('.fc-host__grid').first().boundingBox();
+    if (!grid) throw new Error('grid not laid out');
+    await expect.soft(page).toHaveScreenshot('excel-chrome-undeclared-default-row-1440.png', {
+      animations: 'disabled',
+      caret: 'hide',
+      clip: { x: grid.x, y: grid.y, width: ROW_NUMBER_STRIP_PX, height: grid.height },
+      maxDiffPixelRatio: 0.01,
+    });
   });
 
   await test.step('mac home and preferences', async () => {
