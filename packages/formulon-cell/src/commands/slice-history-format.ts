@@ -12,8 +12,8 @@ import type {
   SpreadsheetStore,
   State,
 } from '../store/store.js';
+import { sameJsonValue } from '../structural-equality.js';
 import type { History, HistoryEntry } from './history.js';
-import { sameJsonValue } from './prepared-change.js';
 import { deferForAllowedRangeUnlock, selectionEditRanges } from './protection.js';
 import { recordSliceChange } from './slice-history-codec.js';
 

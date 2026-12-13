@@ -18,10 +18,10 @@ import {
   type SpreadsheetStore,
   type State,
 } from '../store/store.js';
+import { sameJsonValue } from '../structural-equality.js';
 import type { AuthorizedIntentFactory } from './authorized-write.js';
 import { blockDataTableEdit } from './data-table-guard.js';
 import { type History, transactIn } from './history.js';
-import { sameJsonValue } from './prepared-change.js';
 import { isCellWritable, isSheetProtected, warnProtected } from './protection.js';
 import { recordFormatChange, recordMergesChangeWithEngine } from './slice-history.js';
 

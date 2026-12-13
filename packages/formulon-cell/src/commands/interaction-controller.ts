@@ -13,6 +13,7 @@ import { validationAt } from '../store/range-validations.js';
 import { rangeContainsAddr } from '../store/selection-geometry.js';
 import { mutators, type SpreadsheetStore } from '../store/store.js';
 import type { CellFormat, State } from '../store/types.js';
+import { sameStructuredValue } from '../structural-equality.js';
 import {
   AUTO_HYPERLINK_COMMAND_ID,
   detectTypedWebUrl,
@@ -63,7 +64,6 @@ import {
   changedFormatAddresses,
   type PreparedChange,
   projectPreparedFormats,
-  sameStructuredValue,
   snapshotToPatch,
   unionAddresses,
 } from './prepared-change.js';

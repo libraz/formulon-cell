@@ -8,8 +8,8 @@ import type {
   State,
   ValueFilterCriteria,
 } from '../store/store.js';
+import { sameJsonValue } from '../structural-equality.js';
 import type { History } from './history.js';
-import { sameJsonValue } from './prepared-change.js';
 
 interface FilterSnapshot {
   hiddenRows: Set<number>;

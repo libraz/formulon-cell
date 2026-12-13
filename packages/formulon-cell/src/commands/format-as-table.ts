@@ -4,9 +4,9 @@ import type { CellValue, Range } from '../engine/types.js';
 import type { WorkbookHandle } from '../engine/workbook-handle.js';
 import { rangeArea, rangesIntersect } from '../store/selection-geometry.js';
 import { mutators, type SpreadsheetStore } from '../store/store.js';
+import { sameJsonValue } from '../structural-equality.js';
 import { inputLocaleForWorkbook } from './coerce-input.js';
 import type { History } from './history.js';
-import { sameJsonValue } from './prepared-change.js';
 import {
   blockedByProtection,
   isCellWritable,

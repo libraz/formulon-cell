@@ -61,9 +61,9 @@ import {
   ChartPointState as EngineChartPointState,
   ChartSeriesDirection as EngineChartSeriesDirection,
 } from '@libraz/formulon';
-import { sameJsonValue } from '../commands/prepared-change.js';
 import { dashStyleOf, engineDashOf } from '../engine/line-style.js';
 import { argbFromCssColor, cssColorFromArgb } from '../engine/theme-color.js';
+import { sameJsonValue } from '../structural-equality.js';
 import { autoSeriesColor } from './series-colors.js';
 import type {
   ChartAreaSpec,

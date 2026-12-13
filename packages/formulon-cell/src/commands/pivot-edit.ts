@@ -7,7 +7,7 @@ import {
   type PivotReportLayout,
 } from '../engine/types.js';
 import type { WorkbookHandle } from '../engine/workbook-handle.js';
-import { sameJsonValue } from './prepared-change.js';
+import { sameJsonValue } from '../structural-equality.js';
 
 /** One field's settings as submitted from the pivot edit form. */
 export interface PivotEditField {
