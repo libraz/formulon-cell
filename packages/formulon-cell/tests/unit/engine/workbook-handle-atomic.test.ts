@@ -75,6 +75,8 @@ const makeRaw = (
   let getValueCalls = 0;
   let recalcCalls = 0;
   let setCalls = 0;
+  // Like the engine, a write leaves cells dirty until the next recalc.
+  let dirty = false;
   const sheetFake = (sheet: number) => ({
     getUsedRange: () => {
       const entries = sheets[sheet] ?? [];
@@ -129,6 +131,7 @@ const makeRaw = (
       if (!entry) throw failed('missing cell');
       entry.value = numberValue(value);
       entry.formula = null;
+      dirty = true;
     },
     setFormula: (row: number, col: number, formula: string) => {
       setCalls += 1;
@@ -137,6 +140,7 @@ const makeRaw = (
       const canonical = options.canonicalizeFormula?.(formula) ?? formula;
       entry.formula = canonical;
       entry.value = options.formulaValues?.[canonical] ?? numberValue(8);
+      dirty = true;
     },
   });
   const handles = new Map<number, ReturnType<typeof sheetFake>>();
@@ -153,7 +157,9 @@ const makeRaw = (
     },
     recalc: () => {
       recalcCalls += 1;
+      dirty = false;
     },
+    hasDirtyCells: () => dirty,
     getCalcMode: () => (options.manual ? 1 : 0),
     getProfileId: () => 'win-365-en_US',
     getPinnedNow: () => null,
