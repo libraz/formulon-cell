@@ -653,6 +653,7 @@ const sealedEntry = (state: WorkbookState, segment: Segment): HistoryEntry | nul
   return {
     undo: () =>
       handle.withBatchedRecalc(() => {
+        handle.beforeEngineWrite();
         for (let i = parts.length - 1; i >= 0; i -= 1) {
           const part = parts[i] as JournalRecord;
           part.before();
@@ -662,6 +663,7 @@ const sealedEntry = (state: WorkbookState, segment: Segment): HistoryEntry | nul
       }),
     redo: () =>
       handle.withBatchedRecalc(() => {
+        handle.beforeEngineWrite();
         handle.restoreCells(cellsAfter);
         parts.forEach((part, i) => {
           (afters[i] as Restore)();
@@ -742,6 +744,7 @@ const workbookContext = (wb: Workbook): WorkbookContext => {
         const shifting = isIndexShifting(journal);
         if (shifting) seal(state);
         const record = openRecord(state, change, change, journal);
+        state.handle.beforeEngineWrite();
         const result = fn();
         record?.();
         if (shifting) seal(state);
@@ -753,6 +756,7 @@ const workbookContext = (wb: Workbook): WorkbookContext => {
         const countBefore = state.handle.engineWorkbook().listSheets().length;
         const record = journaling(state);
         if (record) seal(state);
+        state.handle.beforeEngineWrite();
         const added = write();
         state.handle.noteSheetChange(announce(added));
         if (record) {

@@ -323,6 +323,7 @@ export abstract class WorkbookHandlePivotMethods {
   clearPivotCachedCells(sheet: number, cells: readonly { row: number; col: number }[]): void {
     assertAlive(this);
     const ws = internals(this).wb.sheet(sheet);
+    (this as unknown as WorkbookHandle).beforeEngineWrite();
     for (const { row, col } of cells) ws.setBlank(row, col);
   }
 

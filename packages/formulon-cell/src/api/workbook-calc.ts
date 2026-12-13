@@ -47,9 +47,12 @@ const helpFor = (ctx: WorkbookContext, options: FunctionHelpOptions | undefined)
  * policy: leaving Manual recalculates what the edits made under Manual left dirty.
  */
 export const WORKBOOK_CALC_MEMBERS = {
-  read: ['getCalcMode', 'getIterative', 'getProfileId'],
+  read: ['getIterative', 'getProfileId'],
   change: { calc: ['updateIterative'] },
   methods: {
+    // The workbook's mode, also while a batch holds the engine in Manual.
+    getCalcMode: (ctx: WorkbookContext): CalcMode =>
+      ctx.handle.calcMode() ?? ctx.engine.getCalcMode(),
     setCalcMode: (ctx: WorkbookContext, mode: CalcMode) =>
       ctx.change('calc', null, () => ctx.handle.changeCalcMode(mode)),
     listFunctionNames: (ctx: WorkbookContext) => ctx.handle.engineModule().listFunctionNames(),
@@ -79,6 +82,7 @@ export const WORKBOOK_CALC_MEMBERS = {
 } as const satisfies MemberSpec<WorkbookContext>;
 
 type CalcMemberName =
+  | 'getCalcMode'
   | (typeof WORKBOOK_CALC_MEMBERS.read)[number]
   | (typeof WORKBOOK_CALC_MEMBERS.change.calc)[number];
 

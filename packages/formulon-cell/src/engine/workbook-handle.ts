@@ -1,9 +1,9 @@
-import { type ErrorCode, type FontScheme, WorkbookFormat } from '@libraz/formulon';
+import { type CalcMode, type ErrorCode, type FontScheme, WorkbookFormat } from '@libraz/formulon';
 import type { History } from '../commands/history.js';
 import { excelSerialFromParts } from '../format/date-serial.js';
 import type { SpreadsheetStore } from '../store/store.js';
 import { addrKey, parseAddrKey, rectOfRange } from './address.js';
-import { CALC_MODE_AUTO_NO_TABLE, CALC_MODE_MANUAL } from './calc-mode.js';
+import { CALC_MODE_AUTO_NO_TABLE, CALC_MODE_MANUAL, type CalcModeCode } from './calc-mode.js';
 import { detectCapabilities } from './capabilities.js';
 import { type ExternalLinkKind, externalLinkKindLabel } from './external-links.js';
 import {
@@ -21,7 +21,13 @@ import {
 } from './function-locale.js';
 import type { LoadOptions } from './loader.js';
 import { isUsingStub, loadFormulon } from './loader.js';
-import { attemptWrite, isEditApplied, isFormulonError, orFallback } from './result.js';
+import {
+  attemptWrite,
+  isEditApplied,
+  isFormulonError,
+  orFallback,
+  withWriteHook,
+} from './result.js';
 import { sheetHasCells } from './sheet-kind.js';
 import { engineProfileIdFor, type SpreadsheetPlatform } from './spreadsheet-profile.js';
 import { StoreMirror } from './store-mirror.js';
@@ -238,6 +244,10 @@ export class WorkbookHandle {
   private recalcBatchDepth = 0;
 
   private pendingRecalc = false;
+
+  /** The calc mode the outermost batch moved the engine off to defer calculation to its exit,
+   *  or null while the engine holds the workbook's own mode. */
+  private batchCalcMode: CalcModeCode | null = null;
 
   /** Cells written since the last recalc pass — the `recalc` event's payload. */
   private dirtySinceRecalc = new Set<string>();
@@ -545,6 +555,7 @@ export class WorkbookHandle {
   private writeCell(a: Addr, write: () => void, next: () => CellValue): void {
     let calcFailure: unknown = null;
     this.withJournal(a, () => {
+      this.beforeEngineWrite();
       try {
         write();
       } catch (e) {
@@ -631,27 +642,40 @@ export class WorkbookHandle {
     const manual = this.isManualCalcMode();
     let after: CellSnapshot[] = [];
     try {
-      for (const entry of changedEntries) {
-        this.writeRawCell(entry.patch.addr, entry.patch.value, entry.patch.formula ?? null);
-        this.dirtySinceRecalc.add(addrKey(entry.patch.addr));
-      }
+      // The patch is one edit: the engine calculates once, when the deferring scope closes.
+      this.withDeferredCalc(() => {
+        for (const entry of changedEntries) {
+          this.writeRawCell(entry.patch.addr, entry.patch.value, entry.patch.formula ?? null);
+          this.dirtySinceRecalc.add(addrKey(entry.patch.addr));
+        }
+      });
       // In manual calculation mode, engine dirty flags remain pending but no
-      // automatic recalc event is emitted, matching ordinary setters.
-      if (!manual) this.wb.recalc();
-      this.pendingRecalc = false;
+      // automatic recalc event is emitted, matching ordinary setters. Inside a
+      // batch the outermost scope settles.
+      if (!manual && this.recalcBatchDepth > 0) this.pendingRecalc = true;
+      else {
+        if (!manual) this.settleEngine();
+        this.pendingRecalc = false;
+      }
       after = this.captureCellSnapshots(entries.map((entry) => entry.patch.addr));
     } catch (error) {
       // Restore in reverse order. Direct engine calls intentionally bypass the
       // journal and event paths, so rollback cannot create observable events.
       let rollbackFailure: unknown = null;
-      for (let i = changedEntries.length - 1; i >= 0; i -= 1) {
-        const entry = changedEntries[i];
-        if (!entry) continue;
-        try {
-          this.writeRawCell(entry.patch.addr, entry.before.value, entry.before.formula);
-        } catch (restoreError) {
-          rollbackFailure ??= restoreError;
-        }
+      try {
+        this.withDeferredCalc(() => {
+          for (let i = changedEntries.length - 1; i >= 0; i -= 1) {
+            const entry = changedEntries[i];
+            if (!entry) continue;
+            try {
+              this.writeRawCell(entry.patch.addr, entry.before.value, entry.before.formula);
+            } catch (restoreError) {
+              rollbackFailure ??= restoreError;
+            }
+          }
+        });
+      } catch (restoreError) {
+        rollbackFailure ??= restoreError;
       }
       this.pendingRecalc = pendingBefore;
       this.dirtySinceRecalc = dirtyBefore;
@@ -660,7 +684,7 @@ export class WorkbookHandle {
           // A failed C++ recalc may have changed dependent caches before
           // returning an error. Restore the inputs first, then force one
           // repair pass before reporting the original transaction failure.
-          this.wb.recalc();
+          this.settleEngine();
         } catch (repairError) {
           rollbackFailure ??= repairError;
         }
@@ -706,12 +730,16 @@ export class WorkbookHandle {
    *  an N-cell write costs one recalc instead of N. Scopes nest; the recalc
    *  runs when the outermost one exits, including on a thrown error so a
    *  partially-applied write is never left stale. An explicit `recalc()`
-   *  inside the scope still runs immediately and supersedes what is pending. */
+   *  inside the scope still runs immediately and supersedes what is pending.
+   *  The engine calculates a workbook with a circular reference on every edit
+   *  in an automatic mode, so the scope holds it in Manual from its first
+   *  write to its exit; a scope that writes nothing calculates nothing. */
   withBatchedRecalc<T>(fn: () => T): T {
     this.recalcBatchDepth += 1;
     let result: T;
     try {
-      result = fn();
+      result =
+        this.recalcBatchDepth === 1 ? withWriteHook(() => this.beforeEngineWrite(), fn) : fn();
     } catch (error) {
       // The caller must see fn's error even if the settling recalc also throws.
       this.recalcBatchDepth -= 1;
@@ -727,8 +755,41 @@ export class WorkbookHandle {
     return result;
   }
 
+  /** Internal hook: called before an engine write. Inside a batch, the first one moves an
+   *  automatic workbook to Manual until the outermost scope exits. */
+  beforeEngineWrite(): void {
+    if (this.recalcBatchDepth === 0 || this.batchCalcMode !== null || this.disposed) return;
+    const mode = this.calcMode();
+    if (mode === null || mode === CALC_MODE_MANUAL) return;
+    this.wb.setCalcMode(CALC_MODE_MANUAL as CalcMode);
+    this.batchCalcMode = mode;
+  }
+
+  /** Runs `fn` as one batch scope whose writes the engine calculates once, at its exit. */
+  private withDeferredCalc(fn: () => void): void {
+    this.recalcBatchDepth += 1;
+    try {
+      this.beforeEngineWrite();
+      fn();
+    } finally {
+      this.recalcBatchDepth -= 1;
+      if (this.recalcBatchDepth === 0) this.restoreBatchCalcMode();
+    }
+  }
+
+  /** Puts back the mode the batch deferred calculation from; in a workbook with a circular
+   *  reference the engine calculates the batch's writes as it does. */
+  private restoreBatchCalcMode(): void {
+    const mode = this.batchCalcMode;
+    if (mode === null) return;
+    this.batchCalcMode = null;
+    this.wb.setCalcMode(mode as CalcMode);
+  }
+
   private settleBatchedRecalc(): void {
-    if (this.recalcBatchDepth === 0 && this.pendingRecalc && !this.disposed) this.recalcAuto();
+    if (this.recalcBatchDepth !== 0 || this.disposed) return;
+    this.restoreBatchCalcMode();
+    if (this.pendingRecalc) this.recalcAuto();
   }
 
   /** Recompute after a row/column visibility change. The engine dirties
@@ -772,7 +833,16 @@ export class WorkbookHandle {
       this.pendingRecalc = false;
       return;
     }
-    this.runRecalc(false, false);
+    this.pendingRecalc = false;
+    this.settleEngine();
+    this.emitRecalc();
+  }
+
+  /** Calculates what an automatic-mode edit left dirty. An edit to a workbook with a circular
+   *  reference has calculated already; an explicit recalc would advance its cycles again. */
+  private settleEngine(): void {
+    if (!this.isStub && !this.wb.hasDirtyCells()) return;
+    this.wb.recalc();
   }
 
   canUndo(): boolean {
@@ -1184,6 +1254,7 @@ export class WorkbookHandle {
     this.assertAlive();
     if (this.changeTrackers.length > 0)
       for (const a of cells) this.noteWriteBefore(this.captureSnapshot(a));
+    this.beforeEngineWrite();
     write();
     for (const a of cells) {
       this.scheduleRecalc(a);

@@ -183,3 +183,135 @@ describe('manual calc mode display text', () => {
     wb.dispose();
   });
 });
+
+describe('calculations per action in a workbook with an iterating circular reference', () => {
+  const B1: Addr = { sheet: 0, row: 0, col: 1 };
+  const C: (row: number) => Addr = (row) => ({ sheet: 0, row, col: 2 });
+
+  /** A1 = B1 + 1 and B1 = A1 at one iteration per calculation: A1 counts the calculations. */
+  const cyclicWb = async (): Promise<WorkbookHandle> => {
+    const wb = await newWb();
+    expect(wb.setIterative(true, 1, 0.001)).toBe(true);
+    wb.setFormula(A1, '=B1+1');
+    wb.setFormula(B1, '=A1');
+    return wb;
+  };
+  const count = (wb: WorkbookHandle): number => numberAt(wb, A1) ?? Number.NaN;
+
+  it('calculates once per cell edit', async () => {
+    const wb = await cyclicWb();
+    const before = count(wb);
+    wb.setNumber(C(0), 1);
+    expect(count(wb)).toBe(before + 1);
+    wb.setText(C(1), 'x');
+    expect(count(wb)).toBe(before + 2);
+    wb.dispose();
+  });
+
+  it('calculates once for a batch of writes, counted at the outermost scope', async () => {
+    const wb = await cyclicWb();
+    const before = count(wb);
+    wb.withBatchedRecalc(() => {
+      wb.setNumber(C(0), 1);
+      wb.withBatchedRecalc(() => {
+        wb.setNumber(C(1), 2);
+        wb.setNumber(C(2), 3);
+      });
+    });
+    expect(count(wb)).toBe(before + 1);
+    expect(numberAt(wb, C(2))).toBe(3);
+    wb.dispose();
+  });
+
+  it('leaves the cycle, the mode and the dirty state alone for a batch that writes nothing', async () => {
+    const wb = await cyclicWb();
+    const before = count(wb);
+    wb.withBatchedRecalc(() => {
+      wb.getValue(C(0));
+    });
+    wb.withBatchedRecalc(() => undefined);
+    expect(wb.calcMode()).toBe(0);
+    expect(wb.engineWorkbook().hasDirtyCells()).toBe(false);
+    expect(count(wb)).toBe(before);
+    wb.dispose();
+  });
+
+  it('calculates once for an atomic patch and not at all for one that changes nothing', async () => {
+    const wb = await cyclicWb();
+    const before = count(wb);
+    const patch = [0, 1, 2].map((row) => ({
+      addr: C(row),
+      value: { kind: 'number' as const, value: row },
+      formula: null,
+    }));
+    wb.applyCellPatchAtomic(patch);
+    expect(count(wb)).toBe(before + 1);
+    wb.applyCellPatchAtomic(patch);
+    expect(count(wb)).toBe(before + 1);
+    wb.dispose();
+  });
+
+  it('advances once per Calculate Now and once when leaving Manual', async () => {
+    const wb = await cyclicWb();
+    const before = count(wb);
+    wb.recalc();
+    expect(count(wb)).toBe(before + 1);
+    expect(wb.setCalcMode(1)).toBe(true);
+    wb.setNumber(C(0), 1);
+    wb.setNumber(C(1), 2);
+    expect(wb.setCalcMode(0)).toBe(true);
+    expect(count(wb)).toBe(before + 2);
+    wb.dispose();
+  });
+
+  it.each([0, 2] as const)(
+    'reports and restores the workbook mode %i around a batch that throws midway',
+    async (mode) => {
+      const wb = await cyclicWb();
+      expect(wb.setCalcMode(mode)).toBe(true);
+      const before = count(wb);
+      let seen: number | null = null;
+      expect(() =>
+        wb.withBatchedRecalc(() => {
+          wb.setNumber(C(0), 1);
+          seen = wb.calcMode();
+          throw new Error('stop');
+        }),
+      ).toThrow('stop');
+      expect(seen).toBe(mode);
+      expect(wb.engineWorkbook().getCalcMode()).toBe(mode);
+      expect(count(wb)).toBe(before + 1);
+      wb.dispose();
+    },
+  );
+
+  it('applies a mode set inside a batch when the batch exits', async () => {
+    const wb = await cyclicWb();
+    wb.withBatchedRecalc(() => {
+      wb.setNumber(C(0), 1);
+      expect(wb.setCalcMode(2)).toBe(true);
+      expect(wb.calcMode()).toBe(2);
+    });
+    expect(wb.engineWorkbook().getCalcMode()).toBe(2);
+    wb.withBatchedRecalc(() => {
+      wb.setNumber(C(0), 2);
+      expect(wb.setCalcMode(1)).toBe(true);
+    });
+    expect(wb.engineWorkbook().getCalcMode()).toBe(1);
+    wb.dispose();
+  });
+});
+
+describe('calculations per action without a circular reference', () => {
+  it('still refreshes volatile formulas on every edit', async () => {
+    const wb = await newWb();
+    wb.setFormula(A1, '=RAND()');
+    const seen = new Set<number | null>([numberAt(wb, A1)]);
+    for (let row = 1; row <= 3; row += 1) {
+      wb.setNumber({ sheet: 0, row, col: 3 }, row);
+      seen.add(numberAt(wb, A1));
+    }
+    expect(seen.size).toBe(4);
+    wb.dispose();
+  });
+});

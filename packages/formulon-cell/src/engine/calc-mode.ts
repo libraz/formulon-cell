@@ -2,6 +2,10 @@
 export type CalcModeCode = 0 | 1 | 2;
 
 export const CALC_MODE_MANUAL = 1;
+
+/** Whether `mode` is one of the `<calcPr calcMode>` codes. */
+export const isCalcModeCode = (mode: number): mode is CalcModeCode =>
+  mode === 0 || mode === 1 || mode === CALC_MODE_AUTO_NO_TABLE;
 /** Automatic except for data tables. */
 export const CALC_MODE_AUTO_NO_TABLE = 2;
 

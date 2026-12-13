@@ -83,8 +83,8 @@ function clearVacatedReportCells(
     }
   }
   if (stale.length === 0) return;
-  wb.clearPivotCachedCells(sheet, stale);
-  wb.recalc();
+  wb.withBatchedRecalc(() => wb.clearPivotCachedCells(sheet, stale));
+  wb.recalcAuto();
 }
 
 /** Reload the projected cells of `sheet` when it is the shown sheet. */

@@ -177,6 +177,7 @@ describe('WorkbookHandle engine failures', () => {
         return 1;
       },
       setCalcMode: () => {},
+      hasDirtyCells: () => true,
       recalc: () => {
         recalcCalls += 1;
       },

@@ -1,6 +1,11 @@
 import { type CalcMode, type ProfileId, RefMode, StatusCode } from '@libraz/formulon';
 import { cloneAddr, rangeOfRect } from './address.js';
-import { CALC_MODE_MANUAL, type CalcModeCode, type CompatibilityVersionCode } from './calc-mode.js';
+import {
+  CALC_MODE_MANUAL,
+  type CalcModeCode,
+  type CompatibilityVersionCode,
+  isCalcModeCode,
+} from './calc-mode.js';
 import {
   canonicalizeFormula,
   canonicalizeFormulaForEngine,
@@ -52,6 +57,7 @@ type WorkbookHandleCtor = { prototype: WorkbookHandle };
 type WorkbookHandleInternals = SharedInternals & {
   module: Formulon;
   functionMetadataProvider: FunctionMetadataProvider | null;
+  batchCalcMode: CalcModeCode | null;
 };
 
 declare module './workbook-handle.js' {
@@ -483,6 +489,9 @@ export abstract class WorkbookHandleFormulasMethods {
   calcMode(): CalcModeCode | null {
     assertAlive(this);
     if (!this.capabilities.calcMode) return null;
+    // A batch holds the engine in Manual; the workbook's mode is the one it restores.
+    const held = internals(this).batchCalcMode;
+    if (held !== null) return held;
     return orFallback(null, () => wb(this).getCalcMode());
   }
 
@@ -541,15 +550,23 @@ export abstract class WorkbookHandleFormulasMethods {
 
   /** Sets the calc mode, throwing the engine's error for a mode it refuses. Leaving Manual runs
    *  the recalc that the edits made while in Manual were denied, so switching back to Auto
-   *  settles the sheet the way a spreadsheet does. */
+   *  settles the sheet the way a spreadsheet does. Inside a batch that holds the engine in
+   *  Manual, the mode takes effect when the batch exits. */
   changeCalcMode(mode: CalcModeCode): void {
     assertAlive(this);
+    const self = internals(this);
+    if (self.batchCalcMode !== null) {
+      // The engine refuses a mode it does not know before anything changes.
+      if (!isCalcModeCode(mode)) wb(this).setCalcMode(mode as CalcMode);
+      self.batchCalcMode = mode === CALC_MODE_MANUAL ? null : mode;
+      return;
+    }
     const previous = wb(this).getCalcMode();
     wb(this).setCalcMode(mode as CalcMode);
     // These methods are mixed into WorkbookHandle at runtime, so the base
     // class's own members need the cast to be visible here.
     if (previous === CALC_MODE_MANUAL && mode !== CALC_MODE_MANUAL)
-      (this as unknown as WorkbookHandle).recalc();
+      (this as unknown as WorkbookHandle).recalcAuto();
   }
 
   /** {@link changeCalcMode}, returning `false` (no-op) under stub or older engine package builds

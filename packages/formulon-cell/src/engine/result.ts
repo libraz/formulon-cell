@@ -33,9 +33,24 @@ export function orFallback<T, F>(fallback: F, call: () => T): T | F {
 /** Outcome of an engine write: `status` is the engine code, or null when no engine call was made. */
 export type WriteResult = { ok: true } | { ok: false; status: StatusCode | null };
 
+let beforeWrite: (() => void) | null = null;
+
+/** Runs `fn` with `hook` called before each engine write made through `attemptWrite` and
+ *  `attemptWriteStatus`; an inner scope's hook replaces the outer one until it returns. */
+export function withWriteHook<T>(hook: () => void, fn: () => T): T {
+  const outer = beforeWrite;
+  beforeWrite = hook;
+  try {
+    return fn();
+  } finally {
+    beforeWrite = outer;
+  }
+}
+
 /** `write()` as `{ ok: true }`, or the engine status when it refuses; any other error propagates,
  *  including a calculation failure after an applied edit, which is not a refusal. */
 export function attemptWriteStatus(write: () => void): WriteResult {
+  beforeWrite?.();
   try {
     write();
     return { ok: true };
