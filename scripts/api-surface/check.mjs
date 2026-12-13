@@ -124,8 +124,9 @@ const isValueExport = (sym) =>
   (resolve(sym).flags & ts.SymbolFlags.Value) !== 0 &&
   !(sym.declarations ?? []).some((d) => d.isTypeOnly || d.parent?.parent?.isTypeOnly);
 
-/** Symbols of every type reachable from the given values' types, members included. */
-const reachableTypes = (values) => {
+/** Symbols of every type reachable from the given values' types, members included. Members
+ *  are walked for this package family's own types and for the foreign types in `reexported`. */
+const reachableTypes = (values, reexported) => {
   const seenTypes = new Set();
   const seenAlias = new Set();
   const symbols = new Set();
@@ -199,9 +200,11 @@ const reachableTypes = (values) => {
     if (t.flags & ts.TypeFlags.Index) stack.push(t.type);
     if (t.flags & ts.TypeFlags.IndexedAccess) stack.push(t.objectType, t.indexType);
     if (t.flags & ts.TypeFlags.Conditional) stack.push(t.checkType, t.extendsType);
-    // Walk members only of this package family's own types, not lib or DOM types.
-    const decl = (t.aliasSymbol ?? t.symbol)?.declarations?.[0];
-    if (!decl || !ownFile(decl)) continue;
+    // Walk members of the family's own types and of foreign types the entry re-exports, not of
+    // other lib, DOM or engine types.
+    const owner = t.aliasSymbol ?? t.symbol;
+    const decl = owner?.declarations?.[0];
+    if (!decl || !(ownFile(decl) || reexported.has(owner))) continue;
     for (const sig of [...t.getCallSignatures(), ...t.getConstructSignatures()])
       visitSig(sig, stack);
     for (const p of checker.getPropertiesOfType(t)) {
@@ -234,7 +237,10 @@ for (const [entry, spec] of Object.entries(manifest.entries)) {
     const values = syms.filter(isValueExport);
     if (values.length > manifest.rootValueMax)
       violations.push(`${entry}: ${values.length} runtime values > ${manifest.rootValueMax}`);
-    const reached = reachableTypes(values);
+    const reached = reachableTypes(
+      values,
+      new Set(syms.filter((s) => !isValueExport(s)).map(resolve)),
+    );
     for (const s of syms)
       if (!isValueExport(s) && !reached.has(s) && !reached.has(resolve(s)))
         violations.push(
