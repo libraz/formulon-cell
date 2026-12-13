@@ -3,9 +3,11 @@
 
 import { activeFilterRanges } from '../../commands/filter-state.js';
 import { colLetter } from '../../engine/address.js';
+import { fontPointsToCssPx } from '../../engine/font-units.js';
 import { headerDigitPitch } from '../../store/header-strip.js';
 import { renderScale } from '../../store/render-scale.js';
 import { selectionRangeList } from '../../store/selection-geometry.js';
+import type { LayoutSlice, ViewportSlice } from '../../store/types.js';
 import type { ResolvedTheme } from '../../theme/resolve.js';
 import {
   type AxisLayout,
@@ -20,13 +22,36 @@ import {
 import { linearShade, paintOutlineGutters } from '../painters/controls.js';
 import { fontMetricsBox, textBaselineY } from '../painters/text.js';
 import type { OutlineToggleHit } from '../painters.js';
-import { wholePointAdvances } from '../text-metrics.js';
+import { paintedFontSize, wholePointAdvances } from '../text-metrics.js';
 import { type ChromePaintContext, ruleCenter, ruleWidth } from './chrome-context.js';
 
 /** Row numbers are bottom-aligned like cell text: the baseline sits the
  *  label font's descent plus one px above the row's bottom edge (6 device px
  *  at DPR 2 for the default font, 8 for Courier New 11, 14 for Courier 20). */
 const ROW_LABEL_PAD_Y = 1;
+
+/** Header labels follow a Normal font larger than the default one at its own size. */
+export const headerLabelSize = (normalSize: number | undefined, fallback: number): number =>
+  normalSize !== undefined && normalSize > DEFAULT_NORMAL_SIZE ? normalSize : fallback;
+
+const DEFAULT_NORMAL_SIZE = 11;
+
+/** Painted header-letter size. With a Normal-font digit advance (Mac) the
+ *  letters take the Normal font (points) at the zoomed cell-text size, whole
+ *  px like the cells; fixed chrome strips keep the theme size. */
+export const headerLabelPaintSize = (
+  normalSize: number | undefined,
+  fallback: number,
+  layout: Pick<LayoutSlice, 'screenScale' | 'headerDigitAdvance'>,
+  viewport: Pick<ViewportSlice, 'zoom'>,
+): number =>
+  normalSize !== undefined && layout.headerDigitAdvance !== undefined
+    ? paintedFontSize(
+        fontPointsToCssPx(normalSize),
+        renderScale(layout, viewport),
+        wholePointAdvances(layout),
+      )
+    : headerLabelSize(normalSize, fallback);
 
 /** Screen extent of each page's visible columns in Page Layout view, or null
  *  in the views whose column strip runs unbroken. */
