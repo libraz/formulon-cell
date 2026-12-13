@@ -4,6 +4,32 @@ All notable changes to `@libraz/formulon-cell` are documented here. The
 format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versioning is [SemVer](https://semver.org/).
 
+## 0.16.0 — 2026-12-13
+
+Requires `@libraz/formulon` 0.20.0. `@libraz/formulon-cell-react` and `@libraz/formulon-cell-vue` are released at the same version. For the engine's changes to circular references, edit errors and recalculation, see the engine's [Upgrading from 0.19 to 0.20](https://github.com/libraz/formulon/blob/main/docs/releases/upgrading-0.20.md) guide.
+
+### Changed
+
+- **Breaking:** Each user action and each `workbook.batch()` calculates once, after its last write, and a batch that writes nothing calculates nothing. `cell` events for writes inside a batch arrive after that calculation with the calculated values, in the same number and order; a listener that re-read a cell or called `recalc()` to see a formula's result can drop that step.
+- **Breaking:** A loaded sheet that declares no default row height draws at the profile's Normal-font height, 20 px on English and 25 px on Japanese Windows profiles, where every language drew about 19.4 px before. New workbooks and Mac profiles are unchanged. To keep a fixed layout, declare the height with `sheet.updateFormatDefaults({ defaultRowHeightPt })`.
+- **Breaking:** A write whose calculation fails after the write keeps the write. A `Workbook` or `Sheet` setter throws `FormulonError` whose context includes `edit=applied`; an edit through the grid or `applyChanges` returns `status: 'applied'` and reports the failure as an `error` event with `source: 'engine'`. Treat either as a failed calculation, not a refused edit.
+- **Breaking:** From the engine: with iterative calculation off, the cells of a circular reference and the formulas that read them keep their previous values, or 0, instead of `#REF!`; with iterative calculation on, every `workbook.recalc()` advances each iterating cycle by one step, so call it once per step rather than as a refresh. See the engine's upgrade guide for the conditions.
+- **Breaking:** `CellRenderInput.format` is `null` for a cell without a format, where it was `undefined`; a cell formatter compares `input.format` with `null`.
+- **Breaking:** `ExtensionContext.resolve(id)` returns `null` for an extension that is not loaded, where it returned `undefined`; an extension compares the result with `null`.
+- **Breaking:** `printerProfilesFromHostDevices(devices)` requires its device list and always returns a list; the host checks for a missing list before calling it.
+
+### Added
+
+- Host functions on `Workbook`: `addHostFunction(input, callback)` registers a function formulas can call by name and returns the name as registered; `removeHostFunction(name)`, `clearHostFunctions()`, `getHostFunction`, `listHostFunctions` and `hasPendingHostCalls`. ASYNC and STREAM results are calculated as they arrive, and a cell reads `#BUSY!` under manual calculation until the next recalc. A registration is neither an undo step nor saved, and a cell calling a removed or unregistered function reads `#NAME?`. `addHostFunction` throws `InvalidArgument` for a name that is not a function name or reads as a cell reference, and for a required parameter after an optional one; it throws `AlreadyExists` for a built-in, a reserved word or a name already registered. `removeHostFunction` throws `NotFound` for an unknown name.
+- The formula editor offers host functions in autocomplete and argument help as it offers LAMBDA names, under the name as registered, with an optional parameter shown as `[name]`.
+- The root entry re-exports the engine's host-function types: `HostArea`, `HostCall`, `HostCaller`, `HostFunction`, `HostFunctionCallback`, `HostFunctionInput`, `HostFunctionMode`, `HostParam`, `HostParamInput`, `HostParamKind`, `HostReference`. They are types only; take `HostFunctionMode`'s runtime values from `@libraz/formulon`.
+
+### Fixed
+
+- Formulas: function help and autocomplete show a LAMBDA name as the workbook spells it instead of in capitals.
+- Conditional formatting: undoing an edit to a rule's thresholds, data-bar endpoints, icons or borders restores the rule, and editing a rule duplicated in Manage Rules no longer changes the rule it was copied from, so Cancel leaves the original as it was.
+- Charts and drawings: `selection.set`, `selection.extend` and `viewport.scrollTo` release a selected chart, shape or picture, so the Quick Analysis button appears for the new range.
+
 ## 0.15.3 — 2026-11-23
 
 `@libraz/formulon-cell-react` and `@libraz/formulon-cell-vue` are released at the same version.

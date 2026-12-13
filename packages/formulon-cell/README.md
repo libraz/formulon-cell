@@ -97,6 +97,7 @@ A policy allows or denies 27 operations one by one, takes editable cells as A1 r
 | `mount(host, options)` | mount the spreadsheet into a DOM element |
 | `Workbook.createDefault()` / `Workbook.load(bytes)` | create or open a workbook backed by the WASM engine |
 | `workbook.batch(fn)` | run a multi-cell write with a single recalc |
+| `workbook.addHostFunction(input, callback)` | register a JavaScript function that formulas in the workbook call by name |
 | `instance.update(patch)` | change `locale`, `theme`, `ui`, `policy`, `viewport`, `contextMenu`, `toolbar` and other options at runtime |
 | `instance.applyChanges(changes, { history })` | batch cell update, all or nothing, decided by the policy and sheet protection |
 | `instance.on(event, handler)` | `change`, `cell`, `workbook`, `recalc`, `error`, `update` |
@@ -106,6 +107,8 @@ The full option and API reference is on the [documentation site](https://formulo
 CSV export accepts an explicit locale and delimiter: `wb.sheet(0).exportCsv({ locale: 'de', delimiter: ';' })`. Pass the same settings to `wb.sheet(0).importCsv(text, { at: 'A1', locale: 'de', delimiter: ';' })` for matching numeric and boolean input. Export defaults to the workbook's locale and comma delimiters; import uses the active workbook profile unless `locale` is supplied.
 
 Formula editors and external clipboard input use the active profile's syntax. For example, German `=SUMME(1,5;2)` is stored as `=SUM(1.5,2)`. Programmatic `Sheet.setFormula()` accepts canonical syntax; use `workbook.canonicalizeFormula()` first when supplying localized text. `workbook.localizeFormula()` converts display text, and `workbook.getLocaleFacts()` returns the active profile's separators and scalar names.
+
+Host functions let formulas call into the host: after `workbook.addHostFunction({ name: 'TAX', params: [{ name: 'amount' }] }, (_call, amount) => Number(amount) * 0.1)`, `=TAX(A1)` calculates in that workbook, and the formula editor offers `TAX` as it offers a LAMBDA name. A registration is not saved with the file and is not an undo step, so register the function again on a loaded copy. The host-function types are re-exported as types only; take `HostFunctionMode` values from `@libraz/formulon`.
 
 Review > Spelling walks the sheet word by word in the desktop Spelling dialog. The built-in checker knows only a short list of common English typos and passes every word of other languages. To check against a real dictionary, pass `spelling: { check(word, locale), suggest(word, locale), addWord?(word, locale) }`. `addWord` receives the words the user adds, so the host can keep them; the library itself stores nothing beyond the session.
 
