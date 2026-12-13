@@ -127,6 +127,28 @@ const sheetOf = (p: ReturnType<typeof projection>, sheet: number) => ({
   freeze: p.freeze,
 });
 
+/** Sheet by sheet, nothing of `rich()` or of its session state is left after swapping to `bare()`. */
+const expectNothingOfOutgoing = (instance: SpreadsheetInstance): void => {
+  for (const sheet of [0, 1]) {
+    if (sheet === 1) selectSheet(instance, 1);
+    const p = projection(instance);
+    expect.soft(p.merges, `merges on sheet ${sheet}`).toEqual([]);
+    expect.soft(p.charts, `charts on sheet ${sheet}`).toEqual([]);
+    expect.soft(p.illustrations, `shapes on sheet ${sheet}`).toEqual([]);
+    expect.soft(p.drawingOrder, `drawing order on sheet ${sheet}`).toBe(0);
+    expect
+      .soft(
+        p.pageSetup.filter((e) => !e.endsWith(':null')),
+        `page setup on sheet ${sheet}`,
+      )
+      .toEqual([]);
+    expect.soft(p.freeze, `freeze on sheet ${sheet}`).toEqual([0, 0]);
+    expect.soft(p.sheetViews, `named views on sheet ${sheet}`).toEqual([]);
+    expect.soft(p.activeView, `shown view on sheet ${sheet}`).toBeNull();
+    expect.soft(p.backgrounds, `backgrounds on sheet ${sheet}`).toEqual([]);
+  }
+};
+
 const cases: [string, () => Promise<Workbook>, () => Promise<Workbook>][] = [
   ['a new workbook', rich, bare],
   ['a loaded workbook', () => reload(rich), () => reload(bare)],
@@ -144,26 +166,21 @@ describe('workbook swap: sheet-scoped state', () => {
       addSessionState(instance);
 
       await swap(instance, await to());
-      for (const sheet of [0, 1]) {
-        if (sheet === 1) selectSheet(instance, 1);
-        const p = projection(instance);
-        expect.soft(p.merges, `merges on sheet ${sheet}`).toEqual([]);
-        expect.soft(p.charts, `charts on sheet ${sheet}`).toEqual([]);
-        expect.soft(p.illustrations, `shapes on sheet ${sheet}`).toEqual([]);
-        expect.soft(p.drawingOrder, `drawing order on sheet ${sheet}`).toBe(0);
-        expect
-          .soft(
-            p.pageSetup.filter((e) => !e.endsWith(':null')),
-            `page setup on sheet ${sheet}`,
-          )
-          .toEqual([]);
-        expect.soft(p.freeze, `freeze on sheet ${sheet}`).toEqual([0, 0]);
-        expect.soft(p.sheetViews, `named views on sheet ${sheet}`).toEqual([]);
-        expect.soft(p.activeView, `shown view on sheet ${sheet}`).toBeNull();
-        expect.soft(p.backgrounds, `backgrounds on sheet ${sheet}`).toEqual([]);
-      }
+      expectNothingOfOutgoing(instance);
     },
   );
+
+  it('drops everything of an outgoing workbook the host already disposed', async () => {
+    const outgoing = await rich();
+    const instance = await mountWith(outgoing);
+    selectSheet(instance, 1);
+    selectSheet(instance, 0);
+    addSessionState(instance);
+    outgoing.dispose();
+
+    await swap(instance, await bare());
+    expectNothingOfOutgoing(instance);
+  });
 
   it.each(cases)('reads the incoming workbook, swapping from %s', async (_n, to, from) => {
     const instance = await mountWith(await from());

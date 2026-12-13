@@ -250,6 +250,9 @@ export interface FormulaHints {
 interface InstanceState {
   legacy: LegacyInstance;
   workbook: Workbook;
+  /** The binding this instance registered as mounted; released by it even after the caller
+   *  disposed the workbook. */
+  mountedHandle: WorkbookHandle;
   ownsWorkbook: boolean;
   options: SpreadsheetOptions;
   /** The current host providers; the mounted spreadsheet reads them through it at call time. */
@@ -763,8 +766,9 @@ const runWorkbookSwap = async (state: InstanceState, next: Workbook): Promise<vo
     return;
   }
   const previous = state.workbook;
-  mountedWorkbooks.delete(workbookHandleOf(previous));
+  mountedWorkbooks.delete(state.mountedHandle);
   state.workbook = next;
+  state.mountedHandle = nextHandle;
   state.options = { ...state.options, workbook: next };
   if (state.ownsWorkbook) previous.dispose();
   state.ownsWorkbook = false;
@@ -1138,6 +1142,7 @@ export async function mount(
   state = {
     legacy,
     workbook,
+    mountedHandle: handle,
     ownsWorkbook,
     options: { ...options },
     host: hostProviders,
@@ -1242,7 +1247,7 @@ export async function mount(
   );
 
   life.onDispose(() => {
-    mountedWorkbooks.delete(workbookHandleOf(state.workbook));
+    mountedWorkbooks.delete(state.mountedHandle);
     if (state.ownsWorkbook) state.workbook.dispose();
   });
   life.onDispose(() => state.legacy.dispose());

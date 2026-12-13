@@ -1478,6 +1478,12 @@ export class WorkbookHandle {
     if (this.recoveryFailure) throw this.recoveryFailure;
   }
 
+  /** Whether {@link assertAlive} would pass. */
+  // biome-ignore lint/correctness/noUnusedPrivateClassMembers: read via the internals() cast in mount.ts
+  private isAlive(): boolean {
+    return !this.disposed && this.recoveryFailure === null;
+  }
+
   private captureSnapshot(a: Addr): CellSnapshot {
     return { addr: a, value: this.getValue(a), formula: this.cellFormula(a) };
   }

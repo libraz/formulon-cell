@@ -6,6 +6,7 @@ import type { Workbook } from './types.js';
 export type WorkbookHandleInternals = {
   wb: Workbook;
   assertAlive(): void;
+  isAlive(): boolean;
 };
 
 /** `handle` viewed through its internal members. */
@@ -15,6 +16,11 @@ export function internals(handle: unknown): WorkbookHandleInternals {
 
 export function assertAlive(handle: unknown): void {
   internals(handle).assertAlive();
+}
+
+/** Whether `handle` can still be used, without throwing when it cannot. */
+export function isAlive(handle: unknown): boolean {
+  return internals(handle).isAlive();
 }
 
 export function wb(handle: unknown): Workbook {

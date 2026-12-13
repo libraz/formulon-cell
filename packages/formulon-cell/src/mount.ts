@@ -39,6 +39,7 @@ import { rehydrateAxisLayout, syncActiveSheet } from './engine/layout-sync.js';
 import { sheetHasCells } from './engine/sheet-kind.js';
 import { hydrateViewStateFromEngine } from './engine/view-state-sync.js';
 import { WorkbookHandle } from './engine/workbook-handle.js';
+import { isAlive } from './engine/workbook-handle-internals.js';
 import { SpreadsheetEmitter } from './events.js';
 import { resolveSpreadsheetUiOptions } from './extensions/index.js';
 import { isMacHost } from './extensions/ui-options.js';
@@ -1234,17 +1235,28 @@ export const Spreadsheet = {
         syncLocaleProfile(next, i18n.locale, ui.platform, { throwOnFailure: true });
         next.geometryPlatform = ui.platform;
         discardMacPalette();
-        // A Draw stroke belongs to the current workbook. Cancel it before
-        // detaching the old engine so a late pointerup cannot commit points
-        // into the newly bound workbook.
-        deactivateMacInk(instance);
-        binding.editor.cancel();
-        formulaBar.discardFx();
+        // A host may dispose the workbook it passed in before swapping it out. Releasing its
+        // input wakes store subscribers that read `wb`, so that waits until `wb` is the next one.
+        const outgoingAlive = isAlive(wb);
+        const outgoingBinding = binding;
+        const releaseOutgoingInput = (): void => {
+          // A Draw stroke belongs to the current workbook. Cancel it before
+          // detaching the old engine so a late pointerup cannot commit points
+          // into the newly bound workbook.
+          deactivateMacInk(instance);
+          outgoingBinding.editor.cancel();
+          formulaBar.discardFx();
+        };
+        if (outgoingAlive) releaseOutgoingInput();
         wb.detachStore(store);
         detachWorkbookHistory(wb, history);
-        binding.unbind();
+        if (outgoingAlive) binding.unbind();
         disposeOwnedWorkbook();
         wb = next;
+        if (!outgoingAlive) {
+          releaseOutgoingInput();
+          outgoingBinding.unbind();
+        }
         // Panels hold the workbook themselves; rebind them before the store updates below
         // wake subscribers (the pivot field list follows the restored selection).
         hostFeatures.bindWorkbook(wb);

@@ -1,7 +1,8 @@
-import { StatusCode } from '@libraz/formulon';
+import { StatusCode, ValueKind } from '@libraz/formulon';
 import { mount, type SpreadsheetInstance, Workbook } from '@libraz/formulon-cell';
 import { mountToolbar } from '@libraz/formulon-cell/toolbar';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { spreadsheetInternals } from '../../src/mount/internals.js';
 import { expectFailure, expectFailureAsync, makeHost } from './helpers.js';
 
 const LIFECYCLE_MEMBERS = new Set<PropertyKey>(['disposed', 'dispose', Symbol.dispose]);
@@ -187,5 +188,125 @@ describe('lifecycle: async factories', () => {
     await expect(
       mount(makeHost(), { workbook: wb, seed: () => {} } as never),
     ).rejects.toBeInstanceOf(TypeError);
+  });
+});
+
+describe('lifecycle: a caller-owned workbook disposed while mounted', () => {
+  const shownA1 = (instance: SpreadsheetInstance): unknown =>
+    spreadsheetInternals(instance).store.getState().data.cells.get('0:0:0')?.value;
+
+  const swapTo = async (instance: SpreadsheetInstance, next: Workbook): Promise<void> => {
+    const swapped = new Promise((resolve) => instance.on('workbook', resolve));
+    instance.update({ workbook: next });
+    await swapped;
+  };
+
+  it('instance dispose reports nothing and stays idempotent', async () => {
+    const reportError = vi.fn();
+    vi.stubGlobal('reportError', reportError);
+    const wb = await Workbook.createDefault();
+    const instance = await mount(makeHost(), { workbook: wb });
+    wb.dispose();
+
+    expect(() => instance.dispose()).not.toThrow();
+    expect(() => instance.dispose()).not.toThrow();
+    await Promise.resolve();
+    expect(instance.disposed).toBe(true);
+    expect(reportError).not.toHaveBeenCalled();
+  });
+
+  it('a later swap completes, and so does the one after it', async () => {
+    const reportError = vi.fn();
+    vi.stubGlobal('reportError', reportError);
+    const first = await Workbook.createDefault();
+    const instance = await mount(makeHost(), { workbook: first });
+    live.push(instance);
+    first.dispose();
+
+    const second = await Workbook.createDefault();
+    second.sheet(0).setNumber('A1', 2);
+    live.push(second);
+    await swapTo(instance, second);
+    expect(instance.workbook).toBe(second);
+    expect(shownA1(instance)).toEqual({ kind: 'number', value: 2 });
+
+    const third = await Workbook.createDefault();
+    third.sheet(0).setNumber('A1', 3);
+    live.push(third);
+    await swapTo(instance, third);
+    expect(instance.workbook).toBe(third);
+    expect(shownA1(instance)).toEqual({ kind: 'number', value: 3 });
+    expect(reportError).not.toHaveBeenCalled();
+  });
+
+  it('closes an editor left open on it, and the next edit lands in the incoming workbook', async () => {
+    const reportError = vi.fn();
+    vi.stubGlobal('reportError', reportError);
+    const first = await Workbook.createDefault();
+    const host = makeHost();
+    const instance = await mount(host, { workbook: first });
+    live.push(instance);
+    spreadsheetInternals(instance).binding.editor.begin('draft');
+    expect(host.querySelector('.fc-host__editor')).not.toBeNull();
+    first.dispose();
+
+    const second = await Workbook.createDefault();
+    second.sheet(0).setNumber('A1', 7);
+    live.push(second);
+    await swapTo(instance, second);
+    const { store, binding } = spreadsheetInternals(instance);
+    expect(binding.editor.isActive()).toBe(false);
+    expect(store.getState().ui.editor).toEqual({ kind: 'idle' });
+    expect(host.querySelector('.fc-host__editor')).toBeNull();
+    expect(host.querySelector<HTMLInputElement>('.fc-host__formulabar-tag')?.value).toBe('A1');
+    expect(host.querySelector<HTMLTextAreaElement>('.fc-host__formulabar-input')?.value).toBe('7');
+
+    binding.editor.begin('');
+    const input = host.querySelector<HTMLTextAreaElement>('.fc-host__editor');
+    if (!input) throw new Error('editor did not open');
+    input.value = '42';
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    expect(second.sheet(0).getTypedValue('A1')).toEqual({ kind: ValueKind.Number, number: 42 });
+    expect(shownA1(instance)).toEqual({ kind: 'number', value: 42 });
+    expect(reportError).not.toHaveBeenCalled();
+  });
+
+  it.each(['live', 'disposed'])(
+    'drops a formula-bar draft typed against a %s outgoing workbook',
+    async (state) => {
+      const reportError = vi.fn();
+      vi.stubGlobal('reportError', reportError);
+      const first = await Workbook.createDefault();
+      live.push(first);
+      const host = makeHost();
+      const instance = await mount(host, { workbook: first });
+      live.push(instance);
+      const fx = host.querySelector<HTMLTextAreaElement>('.fc-host__formulabar-input');
+      if (!fx) throw new Error('no formula bar');
+      fx.focus();
+      fx.dispatchEvent(new FocusEvent('focus'));
+      fx.value = 'draft';
+      fx.dispatchEvent(new Event('input'));
+      if (state === 'disposed') first.dispose();
+
+      const second = await Workbook.createDefault();
+      second.sheet(0).setNumber('A1', 7);
+      live.push(second);
+      await swapTo(instance, second);
+      expect(fx.value).toBe('7');
+      fx.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true }));
+      expect(second.sheet(0).getTypedValue('A1')).toEqual({ kind: ValueKind.Number, number: 7 });
+      expect(reportError).not.toHaveBeenCalled();
+    },
+  );
+
+  it('an instance-owned workbook is disposed exactly once', async () => {
+    const instance = await mount(makeHost());
+    const created = instance.workbook;
+    const dispose = vi.spyOn(created, 'dispose');
+    instance.dispose();
+    instance.dispose();
+    expect(dispose).toHaveBeenCalledTimes(1);
+    expect(created.disposed).toBe(true);
   });
 });
