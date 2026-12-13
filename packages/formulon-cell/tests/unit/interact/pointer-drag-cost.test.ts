@@ -104,6 +104,8 @@ describe('pointer drag per-move cost', () => {
     detach = attachPointer(host, store, wb);
     fire(host, 'pointerdown', 259, 55);
     fire(host, 'pointermove', 200, 130);
+    // The first move into the cell computes the tooltip value; later moves reuse it.
+    expect(vi.mocked(fillModule.fillLastValue).mock.calls.length).toBe(1);
     rectReads = 0;
     vi.mocked(fillModule.fillLastValue).mockClear();
     vi.mocked(geometry.layoutForView).mockClear();
@@ -111,7 +113,7 @@ describe('pointer drag per-move cost', () => {
     const tip = document.querySelector<HTMLElement>('.fc-fill-tooltip');
     expect(tip?.hidden).toBe(false);
     expect(rectReads).toBe(MOVES);
-    expect(vi.mocked(fillModule.fillLastValue).mock.calls.length).toBeLessThanOrEqual(1);
+    expect(vi.mocked(fillModule.fillLastValue).mock.calls.length).toBe(0);
     const layouts = vi.mocked(geometry.layoutForView).mock.calls.length;
     expect(layouts).toBeGreaterThanOrEqual(MOVES);
     expect(layouts).toBeLessThanOrEqual(2 * MOVES);
