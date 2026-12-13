@@ -14,7 +14,7 @@ export interface CellRenderInput {
   readonly addr: Addr;
   readonly value: CellValue;
   readonly formula: string | null;
-  readonly format: CellFormat | undefined;
+  readonly format: CellFormat | null;
 }
 
 export interface CellFormatterEntry {

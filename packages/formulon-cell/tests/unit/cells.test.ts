@@ -6,7 +6,7 @@ const input: CellRenderInput = {
   addr: { sheet: 0, row: 0, col: 0 },
   value: { kind: 'number', value: 10 },
   formula: null,
-  format: undefined,
+  format: null,
 };
 
 describe('CellRegistry', () => {

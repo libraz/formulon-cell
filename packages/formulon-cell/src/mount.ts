@@ -420,7 +420,7 @@ export const Spreadsheet = {
       getLocale: () => i18n.locale,
       getStrings: () => strings,
       getDisplay: (addr, value, formula, format) =>
-        cellRegistry.resolveDisplay({ addr, value, formula, format }),
+        cellRegistry.resolveDisplay({ addr, value, formula, format: format ?? null }),
     });
     const unsubCellRegistry = cellRegistry.subscribe(() => renderer.invalidate());
     renderer.resize();
