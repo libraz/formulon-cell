@@ -1,6 +1,14 @@
 import { FormulonError, StatusCode, ValueKind } from '@libraz/formulon';
-import { mount, spreadsheetFailureOf, viewerPolicy, Workbook } from '@libraz/formulon-cell';
-import { afterEach, describe, expect, it } from 'vitest';
+import {
+  type ErrorEvent,
+  mount,
+  spreadsheetFailureOf,
+  viewerPolicy,
+  Workbook,
+} from '@libraz/formulon-cell';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { workbookHandleOf } from '../../src/api/workbook.js';
+import { spreadsheetInternals } from '../../src/mount/internals.js';
 import { expectFailure, expectFormulonError, makeHost, thrownBy } from './helpers.js';
 
 const disposers: Array<{ dispose(): void }> = [];
@@ -246,5 +254,84 @@ describe('error model: all-or-nothing batches', () => {
     expect(result.status).toBe('refused');
     expect(result.rejections).toHaveLength(1);
     expect(sheet.getTypedValue('A1').kind).toBe(ValueKind.Blank);
+  });
+});
+
+describe('error model: a calculation that fails around an atomic edit', () => {
+  /** A mount whose A1 and B1 iterate on each other through C1, with a progress callback that throws. */
+  const mountFailingCalc = async () => {
+    const instance = await mount(makeHost());
+    disposers.push(instance);
+    const sheet = instance.workbook.sheet(0);
+    const handle = workbookHandleOf(instance.workbook);
+    handle.setIterative(true, 100, 0.001);
+    sheet.setNumber('C1', 1);
+    sheet.setFormula('A1', '=B1+C1');
+    sheet.setFormula('B1', '=A1/2');
+    handle.setIterativeProgress(() => {
+      throw new Error('progress failed');
+    });
+    const errors: ErrorEvent[] = [];
+    instance.on('error', (event) => errors.push(event));
+    const { store } = spreadsheetInternals(instance);
+    const storeValue = (key: string) => store.getState().data.cells.get(key)?.value;
+    return { instance, sheet, handle, errors, storeValue };
+  };
+
+  it('keeps an edit whose calculation failed, reports it once and undoes it in one step', async () => {
+    const { instance, sheet, handle, errors, storeValue } = await mountFailingCalc();
+    const result = instance.applyChanges([{ at: 'C1', input: '7' }], { history: 'record' });
+    expect(result.status).toBe('applied');
+    expect(sheet.getValue('C1')).toBe(7);
+    expect(storeValue('0:0:2')).toEqual({ kind: 'number', value: 7 });
+    await Promise.resolve();
+    expect(errors).toHaveLength(1);
+    expect(errors[0]?.source).toBe('engine');
+    expect(errors[0]?.error).toHaveProperty('message', 'progress failed');
+
+    instance.history.undo();
+    expect(sheet.getValue('C1')).toBe(1);
+    handle.setIterativeProgress(null);
+    sheet.setNumber('D1', 3);
+    expect(sheet.getValue('D1')).toBe(3);
+  });
+
+  it('rolls back an earlier cell when a later write is refused, and reports a failed repair pass', async () => {
+    const { instance, sheet, handle, errors } = await mountFailingCalc();
+    const raw = (handle as unknown as { wb: { sheet(i: number): object } }).wb;
+    const proto = Object.getPrototypeOf(raw.sheet(0)) as {
+      setNumber(row: number, col: number, value: number): void;
+    };
+    const real = proto.setNumber;
+    const spy = vi.spyOn(proto, 'setNumber').mockImplementation(function (
+      this: unknown,
+      row: number,
+      col: number,
+      value: number,
+    ) {
+      if (row === 0 && col === 4) throw new Error('write refused');
+      return real.call(this, row, col, value);
+    });
+    let result: ReturnType<typeof instance.applyChanges>;
+    try {
+      result = instance.applyChanges(
+        [
+          { at: 'C1', input: '7' },
+          { at: 'E1', input: '9' },
+        ],
+        { history: 'record' },
+      );
+    } finally {
+      spy.mockRestore();
+    }
+    expect(result.status).toBe('refused');
+    expect(sheet.getValue('C1')).toBe(1);
+    expect(sheet.getTypedValue('E1').kind).toBe(ValueKind.Blank);
+    await Promise.resolve();
+    expect(errors.map((event) => event.source)).toEqual(['engine']);
+
+    handle.setIterativeProgress(null);
+    sheet.setNumber('D1', 3);
+    expect(sheet.getValue('D1')).toBe(3);
   });
 });

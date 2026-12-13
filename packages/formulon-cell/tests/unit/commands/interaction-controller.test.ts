@@ -931,11 +931,10 @@ describe('InteractionController', () => {
     wb.dispose();
   });
 
-  it('repairs dependent formula caches after a failed recalculation', async () => {
+  it('keeps an edit whose recalculation failed and reports the failure after it returns', async () => {
     const wb = await WorkbookHandle.createDefault({ preferStub: true });
     wb.setNumber(A1, 1);
     wb.setFormula(B1, '=A1+1');
-    expect(wb.getValue(B1)).toEqual({ kind: 'number', value: 2 });
     const raw = (wb as unknown as { wb: { recalc: () => void } }).wb;
     const original = raw.recalc.bind(raw);
     let recalculations = 0;
@@ -946,14 +945,21 @@ describe('InteractionController', () => {
       }
       return original();
     };
-    expect(() =>
-      wb.applyCellPatchAtomic([{ addr: A1, value: { kind: 'number', value: 9 } }]),
-    ).toThrow('forced recalc failure');
-    expect(wb.getValue(A1)).toEqual({ kind: 'number', value: 1 });
-    expect(wb.getValue(B1)).toEqual({ kind: 'number', value: 2 });
-    expect(recalculations).toBe(2);
+    const failures: unknown[] = [];
+    wb.subscribeCalcFailures((error) => failures.push(error));
+    const result = wb.applyCellPatchAtomic([{ addr: A1, value: { kind: 'number', value: 9 } }]);
+    expect(result.changed).toEqual([A1]);
+    expect(wb.getValue(A1)).toEqual({ kind: 'number', value: 9 });
+    expect(recalculations).toBe(1);
+    expect(failures).toEqual([]);
+    await Promise.resolve();
+    expect(failures).toHaveLength(1);
+    expect(failures[0]).toHaveProperty('message', 'forced recalc failure');
+    wb.recalc();
+    expect(wb.getValue(B1)).toEqual({ kind: 'number', value: 10 });
     wb.dispose();
   });
+
   it('fails closed when a JavaScript host supplies an async restriction hook', async () => {
     const { controller: service, workbook: wb } = await createController();
     service.setPolicy({
@@ -1125,24 +1131,77 @@ describe('InteractionController', () => {
     deniedController.dispose();
   });
 
-  it('stops exposing a workbook whose rollback recalculation also fails', async () => {
+  /** Makes the stub's raw `setNumber` throw for the cells `refuse` picks; returns the undo. */
+  const refuseRawNumbers = (
+    wb: WorkbookHandle,
+    refuse: (row: number, col: number, value: number) => boolean,
+  ): (() => void) => {
+    const raw = (wb as unknown as { wb: { sheet(index: number): object } }).wb;
+    const proto = Object.getPrototypeOf(raw.sheet(0)) as {
+      setNumber(row: number, col: number, value: number): void;
+    };
+    const real = proto.setNumber;
+    const spy = vi.spyOn(proto, 'setNumber').mockImplementation(function (
+      this: unknown,
+      row: number,
+      col: number,
+      value: number,
+    ) {
+      if (refuse(row, col, value)) throw new Error('raw write refused');
+      return real.call(this, row, col, value);
+    });
+    return () => spy.mockRestore();
+  };
+
+  it('stops exposing a workbook whose rollback cannot restore a cell', async () => {
+    const wb = await WorkbookHandle.createDefault({ preferStub: true });
+    wb.setNumber(A1, 1);
+    // B1's write fails, and so does putting A1 back.
+    const restore = refuseRawNumbers(wb, (_row, col, value) => col === 1 || value === 1);
+    try {
+      expect(() =>
+        wb.applyCellPatchAtomic([
+          { addr: A1, value: { kind: 'number', value: 9 } },
+          { addr: B1, value: { kind: 'number', value: 5 } },
+        ]),
+      ).toThrow('rollback failed');
+      expect(() => wb.getValue(A1)).toThrow('rollback failed');
+      expect(() => wb.setNumber(A1, 2)).toThrow('rollback failed');
+    } finally {
+      restore();
+      wb.dispose();
+    }
+  });
+
+  it('reports a failed repair recalculation and keeps the workbook usable', async () => {
     const wb = await WorkbookHandle.createDefault({ preferStub: true });
     wb.setNumber(A1, 1);
     const engine = (wb as unknown as { wb: { recalc(): void } }).wb;
     const original = engine.recalc.bind(engine);
     engine.recalc = () => {
-      throw new FormulonError(StatusCode.InvalidArgument, 'unrecoverable recalc failure');
+      throw new FormulonError(StatusCode.InvalidArgument, 'repair recalc failure');
     };
+    const failures: unknown[] = [];
+    wb.subscribeCalcFailures((error) => failures.push(error));
+    const restore = refuseRawNumbers(wb, (_row, col) => col === 1);
     try {
       expect(() =>
-        wb.applyCellPatchAtomic([{ addr: A1, value: { kind: 'number', value: 9 } }]),
-      ).toThrow('rollback failed');
-      expect(() => wb.getValue(A1)).toThrow('rollback failed');
-      expect(() => wb.setNumber(A1, 2)).toThrow('rollback failed');
+        wb.applyCellPatchAtomic([
+          { addr: A1, value: { kind: 'number', value: 9 } },
+          { addr: B1, value: { kind: 'number', value: 5 } },
+        ]),
+      ).toThrow('raw write refused');
     } finally {
+      restore();
       engine.recalc = original;
-      wb.dispose();
     }
+    expect(wb.getValue(A1)).toEqual({ kind: 'number', value: 1 });
+    await Promise.resolve();
+    expect(failures).toHaveLength(1);
+    expect(failures[0]).toHaveProperty('message', 'repair recalc failure');
+    wb.setNumber(A1, 2);
+    expect(wb.getValue(A1)).toEqual({ kind: 'number', value: 2 });
+    wb.dispose();
   });
 
   describe('data-validation parity with the direct write path', () => {

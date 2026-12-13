@@ -209,6 +209,7 @@ export class WorkbookHandle {
   private readonly listeners = new Set<ChangeListener>();
 
   private readonly refusalListeners = new Set<(refusal: WriteRefusal) => void>();
+  private readonly calcFailureListeners = new Set<(error: unknown) => void>();
   private readonly facadeListeners = new Set<(change: FacadeChange) => void>();
 
   private disposed = false;
@@ -609,9 +610,12 @@ export class WorkbookHandle {
 
   /** Apply a set of cell writes as one adapter transaction. The raw engine is
    * written without the ordinary per-cell journal/event path, then recalculated
-   * once. A setter or recalc failure restores touched cells and repairs
-   * dependent caches before reporting rejection. If recovery itself fails,
-   * the handle rejects subsequent reads/writes until it is replaced. */
+   * once. A setter or read-back failure restores touched cells and repairs
+   * dependent caches before reporting rejection; a failed repair pass goes to
+   * `subscribeCalcFailures` and the rejection still stands. A calculation
+   * failure after every write landed keeps the edits, leaves them dirty and
+   * goes to `subscribeCalcFailures`. If a restore write fails, the handle rejects subsequent reads/writes until
+   * it is replaced. */
   applyCellPatchAtomic(patches: readonly CellPatch[]): CellPatchAtomicResult {
     this.assertAlive();
     const unique = new Map<string, { patch: CellPatch }>();
@@ -660,27 +664,43 @@ export class WorkbookHandle {
     const dirtyBefore = new Set(this.dirtySinceRecalc);
     const manual = this.isManualCalcMode();
     let after: CellSnapshot[] = [];
+    let calcFailure: unknown = null;
     try {
-      // The patch is one edit: the engine calculates once, when the deferring scope closes.
-      this.withDeferredCalc(() => {
-        for (const entry of changedEntries) {
-          this.writeRawCell(entry.patch.addr, entry.patch.value, entry.patch.formula ?? null);
-          this.dirtySinceRecalc.add(addrKey(entry.patch.addr));
-        }
-      });
+      let written = false;
+      try {
+        // The patch is one edit: the engine calculates once, when the deferring scope closes.
+        this.withDeferredCalc(() => {
+          for (const entry of changedEntries) {
+            this.writeRawCell(entry.patch.addr, entry.patch.value, entry.patch.formula ?? null);
+            this.dirtySinceRecalc.add(addrKey(entry.patch.addr));
+          }
+          written = true;
+        });
+      } catch (error) {
+        // Closing the scope can calculate; a failure there leaves every write in place.
+        if (!written) throw error;
+        calcFailure = error;
+      }
       // In manual calculation mode, engine dirty flags remain pending but no
       // automatic recalc event is emitted, matching ordinary setters. Inside a
       // batch the outermost scope settles.
       if (!manual && this.recalcBatchDepth > 0) this.pendingRecalc = true;
       else {
-        if (!manual) this.settleEngine();
+        if (!manual && calcFailure === null) {
+          try {
+            this.settleEngine();
+          } catch (error) {
+            calcFailure = error;
+          }
+        }
         this.pendingRecalc = false;
       }
       after = this.captureCellSnapshots(entries.map((entry) => entry.patch.addr));
     } catch (error) {
       // Restore in reverse order. Direct engine calls intentionally bypass the
       // journal and event paths, so rollback cannot create observable events.
-      let rollbackFailure: unknown = null;
+      let restoreFailure: unknown = null;
+      let repairFailure: unknown = null;
       try {
         this.withDeferredCalc(() => {
           for (let i = changedEntries.length - 1; i >= 0; i -= 1) {
@@ -689,31 +709,33 @@ export class WorkbookHandle {
             try {
               this.writeRawCell(entry.patch.addr, entry.before.value, entry.before.formula);
             } catch (restoreError) {
-              rollbackFailure ??= restoreError;
+              restoreFailure ??= restoreError;
             }
           }
         });
-      } catch (restoreError) {
-        rollbackFailure ??= restoreError;
+      } catch (scopeError) {
+        // Restore writes report themselves above; what is left is the scope's closing calculation.
+        repairFailure ??= scopeError;
       }
       this.pendingRecalc = pendingBefore;
       this.dirtySinceRecalc = dirtyBefore;
-      if (!manual) {
+      if (!manual && repairFailure === null) {
         try {
           // A failed C++ recalc may have changed dependent caches before
           // returning an error. Restore the inputs first, then force one
           // repair pass before reporting the original transaction failure.
           this.settleEngine();
         } catch (repairError) {
-          rollbackFailure ??= repairError;
+          repairFailure = repairError;
         }
       }
-      if (rollbackFailure) {
+      if (restoreFailure) {
         const detail =
-          rollbackFailure instanceof Error ? rollbackFailure.message : 'engine rollback failed';
+          restoreFailure instanceof Error ? restoreFailure.message : 'engine rollback failed';
         this.recoveryFailure = new Error(`applyCellPatchAtomic rollback failed: ${detail}`);
         throw this.recoveryFailure;
       }
+      if (repairFailure !== null) this.reportCalcFailure(repairFailure);
       throw error;
     }
 
@@ -740,7 +762,8 @@ export class WorkbookHandle {
       });
       atomicBatchIndex += 1;
     }
-    if (!manual) this.emitRecalc();
+    if (calcFailure !== null) this.reportCalcFailure(calcFailure);
+    else if (!manual) this.emitRecalc();
     return { before, after, changed };
   }
 
@@ -1335,6 +1358,27 @@ export class WorkbookHandle {
     }
   }
 
+  /** Announces a calculation failure no call could throw, after the write that met it returned. */
+  private reportCalcFailure(error: unknown): void {
+    queueMicrotask(() => {
+      if (this.disposed) return;
+      for (const fn of [...this.calcFailureListeners]) {
+        try {
+          fn(error);
+        } catch {
+          // Observers are advisory, as for `emit`.
+        }
+      }
+    });
+  }
+
+  /** Subscribes to calculation failures of atomic cell writes: the edit stands, or was rolled back,
+   *  and its dependents stay dirty. */
+  subscribeCalcFailures(fn: (error: unknown) => void): () => void {
+    this.calcFailureListeners.add(fn);
+    return () => this.calcFailureListeners.delete(fn);
+  }
+
   /** Subscribes to engine refusals of store-originated writes. */
   subscribeWriteRefusals(fn: (refusal: WriteRefusal) => void): () => void {
     this.refusalListeners.add(fn);
@@ -1359,6 +1403,7 @@ export class WorkbookHandle {
     this.listeners.clear();
     this.facadeListeners.clear();
     this.refusalListeners.clear();
+    this.calcFailureListeners.clear();
     this.wb.dispose();
   }
 

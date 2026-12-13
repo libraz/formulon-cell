@@ -1310,6 +1310,13 @@ export async function mount(
   const offBatch = legacy.on('changeBatch', (result) =>
     events.emit('change', { ...result, origin: state.origin ?? 'editor' }),
   );
+  const watchCalcFailures = (handle: WorkbookHandle): (() => void) =>
+    handle.subscribeCalcFailures((error) => events.emit('error', { error, source: 'engine' }));
+  let offCalcFailures = watchCalcFailures(legacy.workbook);
+  const offWorkbookChange = legacy.on('workbookChange', (e) => {
+    offCalcFailures();
+    offCalcFailures = watchCalcFailures(e.workbook);
+  });
   const offRecalc = legacy.on('recalc', (e) =>
     events.emit('recalc', {
       cells: [...e.dirty].map((key) => {
@@ -1332,6 +1339,8 @@ export async function mount(
     offCell();
     offBatch();
     offRecalc();
+    offWorkbookChange();
+    offCalcFailures();
     events.clear();
     ribbonEvents.clear();
     selectionEvents.clear();

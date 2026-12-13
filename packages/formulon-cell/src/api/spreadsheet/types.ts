@@ -191,8 +191,9 @@ export interface UpdateEvent {
 }
 
 /** A failure after `mount` resolved that no call could throw: an extension's setup, a host
- *  provider's rejection, a deferred engine failure, or a workbook swap the mount could not make
- *  (`'workbook'`; the instance keeps its current workbook). */
+ *  provider's rejection, a deferred engine failure (`'engine'`: a calculation that failed after an
+ *  edit was applied, or while one was rolled back; the edit's outcome stands), or a workbook swap
+ *  the mount could not make (`'workbook'`; the instance keeps its current workbook). */
 export interface ErrorEvent {
   readonly error: unknown;
   readonly source: 'extension' | 'host' | 'engine' | 'workbook';
