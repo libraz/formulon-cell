@@ -163,3 +163,101 @@ export const renderedThemeColor = (
   const argb = color.tint === 0 ? base : luminanceArgb(base, color.tint);
   return { ...color, kind: ColorKind.Rgb, argb };
 };
+
+/** Parse a CSS color into an opaque ARGB packed integer. Supports #rgb,
+ *  #rrggbb, #rrggbbaa, rgb()/rgba(), and a small set of named colors. Returns
+ *  null when the color cannot be parsed. */
+export function cssColorToArgb(color: string): number | null {
+  const c = color.trim().toLowerCase();
+  if (!c) return null;
+  // Named-color shortcuts.
+  const named = NAMED_COLORS[c];
+  if (named !== undefined) return named;
+  // #rgb / #rrggbb / #rrggbbaa
+  if (c.startsWith('#')) {
+    const hex = c.slice(1);
+    if (hex.length === 3) {
+      const h0 = hex[0] ?? '0';
+      const h1 = hex[1] ?? '0';
+      const h2 = hex[2] ?? '0';
+      const r = Number.parseInt(h0 + h0, 16);
+      const g = Number.parseInt(h1 + h1, 16);
+      const b = Number.parseInt(h2 + h2, 16);
+      return packArgb(0xff, r, g, b);
+    }
+    if (hex.length === 6) {
+      const r = Number.parseInt(hex.slice(0, 2), 16);
+      const g = Number.parseInt(hex.slice(2, 4), 16);
+      const b = Number.parseInt(hex.slice(4, 6), 16);
+      return packArgb(0xff, r, g, b);
+    }
+    if (hex.length === 8) {
+      const r = Number.parseInt(hex.slice(0, 2), 16);
+      const g = Number.parseInt(hex.slice(2, 4), 16);
+      const b = Number.parseInt(hex.slice(4, 6), 16);
+      const a = Number.parseInt(hex.slice(6, 8), 16);
+      return packArgb(a, r, g, b);
+    }
+    return null;
+  }
+  // rgb()/rgba()
+  const rgbMatch = c.match(/^rgba?\(([^)]+)\)$/);
+  if (rgbMatch) {
+    const inner = rgbMatch[1] ?? '';
+    const parts = inner.split(',').map((s) => s.trim());
+    if (parts.length < 3) return null;
+    const r = clamp255(Number.parseFloat(parts[0] ?? '0'));
+    const g = clamp255(Number.parseFloat(parts[1] ?? '0'));
+    const b = clamp255(Number.parseFloat(parts[2] ?? '0'));
+    const a = parts[3] !== undefined ? clamp01(Number.parseFloat(parts[3])) : 1;
+    return packArgb(Math.round(a * 255), r, g, b);
+  }
+  return null;
+}
+
+/** Render an ARGB packed integer as `#rrggbb`. The spreadsheet ignores the
+ *  alpha byte of cell colours (`00FF0000` paints opaque red), so it is dropped. */
+export function argbToCssColor(argb: number): string {
+  const r = (argb >>> 16) & 0xff;
+  const g = (argb >>> 8) & 0xff;
+  const b = argb & 0xff;
+  return `#${hex2(r)}${hex2(g)}${hex2(b)}`;
+}
+
+function packArgb(a: number, r: number, g: number, b: number): number {
+  return (((a & 0xff) << 24) | ((r & 0xff) << 16) | ((g & 0xff) << 8) | (b & 0xff)) >>> 0;
+}
+
+function clamp255(n: number): number {
+  if (Number.isNaN(n)) return 0;
+  return Math.max(0, Math.min(255, Math.round(n)));
+}
+
+function clamp01(n: number): number {
+  if (Number.isNaN(n)) return 1;
+  return Math.max(0, Math.min(1, n));
+}
+
+function hex2(n: number): string {
+  return n.toString(16).padStart(2, '0');
+}
+
+/** A compact subset of CSS named colors. We only ship the common desktop spreadsheets
+ *  picker colors; unknown names fall through to null. */
+const NAMED_COLORS: Record<string, number> = {
+  black: 0xff000000,
+  white: 0xffffffff,
+  red: 0xffff0000,
+  green: 0xff008000,
+  blue: 0xff0000ff,
+  yellow: 0xffffff00,
+  cyan: 0xff00ffff,
+  magenta: 0xffff00ff,
+  gray: 0xff808080,
+  grey: 0xff808080,
+  orange: 0xffffa500,
+  purple: 0xff800080,
+  pink: 0xffffc0cb,
+  brown: 0xffa52a2a,
+  transparent: 0x00000000,
+};
