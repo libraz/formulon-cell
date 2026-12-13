@@ -10,10 +10,11 @@ import {
 import type { WorkbookViewMode } from '../store/types.js';
 import { rangeOfRect, rectOfRange } from './address.js';
 import { displayCharsForScreenPx, screenPxForDisplayChars } from './column-display-width.js';
+import { platformAxisDefaults } from './layout-sync.js';
 import { macDigitAdvance } from './mac-digit-metrics.js';
 import { macDefaultRowPt } from './mac-row-model.js';
 import { attemptWrite, formulonErrorCode, orFallback } from './result.js';
-import { sheetHasView } from './sheet-kind.js';
+import { sheetHasCells, sheetHasView } from './sheet-kind.js';
 import type { EngineCapabilities, Range } from './types.js';
 import { SheetKind, SheetVisibility } from './types.js';
 import type { WorkbookHandle } from './workbook-handle.js';
@@ -82,6 +83,20 @@ function sheetNormalFont(handle: unknown, sheet: number): { name: string; size: 
   const model = displayWidthModel(handle, sheet);
   if (!model || !Number.isFinite(model.normalFontSizePt)) return null;
   return { name: model.normalFontName, size: model.normalFontSizePt };
+}
+
+/** Points an undeclared default row is shown at on a sheet that hides rows by default, where the
+ *  engine reports 0: the effective default of another sheet that declares none and hides nothing,
+ *  else null for the platform default, which is exact for Calibri 11 only. */
+function shownUndeclaredRowPt(handle: unknown, sheet: number): number | null {
+  const self = handle as WorkbookHandle;
+  for (let other = 0; other < self.sheetCount; other += 1) {
+    if (other === sheet || !sheetHasCells(self, other)) continue;
+    const d = orFallback(null, () => ws(handle, other).getFormatDefaults());
+    if (d && d.defaultRowHeightPt === null && !d.zeroHeight && d.effectiveDefaultRowHeightPt > 0)
+      return d.effectiveDefaultRowHeightPt;
+  }
+  return null;
 }
 
 /** `sheet`'s digit width and column padding in screen pixels, and the CSS px per screen pixel:
@@ -219,7 +234,8 @@ export abstract class WorkbookHandleLayoutMethods {
    *  `baseColWidth`, the default profile uses the engine's effective width.
    *  Mac rows take the Normal font's height when it is tabulated, unless
    *  `customHeight` pins the stated default; otherwise rows without a stated
-   *  default use 102/7 points. On Mac `headerDigitAdvance` is the Normal
+   *  default use the engine's effective default, the Normal font's height on
+   *  the profile's host. On Mac `headerDigitAdvance` is the Normal
    *  font's unrounded digit advance in points, which sizes the row-number
    *  strip at every zoom; it is undefined elsewhere. Null means the engine
    *  lacks geometry support or a native read/conversion failed. */
@@ -238,12 +254,21 @@ export abstract class WorkbookHandleLayoutMethods {
       sheet,
       defaults.defaultColumnWidthChars ?? defaults.effectiveDefaultColumnWidthChars,
     );
-    const statedRowPoints = defaults.defaultRowHeightPt ?? 102 / 7;
-    const pinned = defaults.defaultRowHeightPt !== null && defaults.customHeight;
+    const stated = defaults.defaultRowHeightPt;
+    const engineRowPoints =
+      stated ??
+      (defaults.effectiveDefaultRowHeightPt > 0
+        ? defaults.effectiveDefaultRowHeightPt
+        : shownUndeclaredRowPt(this, sheet));
+    // Mac Excel recomputes a default row height that `customHeight` does not pin from the Normal font.
+    const pinned = stated !== null && defaults.customHeight;
     const font = usesMacLayout(this) && !pinned ? sheetNormalFont(this, sheet) : null;
-    const rowPoints = (font && macDefaultRowPt(font.name, font.size)) ?? statedRowPoints;
-    if (colWidth === null || !Number.isFinite(rowPoints)) return null;
-    const rowHeight = rowPoints * CSS_PX_PER_POINT;
+    const rowPoints = (font && macDefaultRowPt(font.name, font.size)) ?? engineRowPoints;
+    const rowHeight =
+      rowPoints === null
+        ? platformAxisDefaults(this as unknown as WorkbookHandle).defaultRowHeight
+        : rowPoints * CSS_PX_PER_POINT;
+    if (colWidth === null || !Number.isFinite(rowHeight)) return null;
     if (!Number.isFinite(rowHeight)) return null;
     const normal = usesMacLayout(this) ? sheetNormalFont(this, sheet) : null;
     const headerDigitAdvance = normal ? macDigitAdvance(normal.name, normal.size) : undefined;

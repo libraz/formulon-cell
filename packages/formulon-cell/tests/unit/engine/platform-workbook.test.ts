@@ -279,3 +279,44 @@ describe('WorkbookHandle.createDefault platform', () => {
     }
   });
 });
+
+describe('undeclared default row height', () => {
+  const undeclare = (wb: WorkbookHandle, sheet: number, zeroHeight = false): void =>
+    rawWorkbook(wb).sheet(sheet).updateFormatDefaults({ defaultRowHeightPt: null, zeroHeight });
+
+  it.each([
+    ['en', 15],
+    ['ja', 18.75],
+  ])('lays a %s Windows sheet out at the Normal font row height (%s pt)', async (locale, pt) => {
+    const wb = await WorkbookHandle.createDefault({ locale, platform: 'default' });
+    try {
+      undeclare(wb, 0);
+      expect(rawWorkbook(wb).sheet(0).getFormatDefaults().defaultRowHeightPt).toBeNull();
+      expect(wb.getSheetDefaultLayoutPx(0)?.defaultRowHeight).toBe(pt * PX_PER_PT);
+    } finally {
+      wb.dispose();
+    }
+  });
+
+  it('shows rows of a sheet hidden by default at another undeclared sheet’s height', async () => {
+    const wb = await WorkbookHandle.createDefault({ locale: 'ja', platform: 'default' });
+    try {
+      expect(wb.addSheet()).toBe(1);
+      undeclare(wb, 0, true);
+      undeclare(wb, 1);
+      expect(wb.getSheetDefaultLayoutPx(0)?.defaultRowHeight).toBe(18.75 * PX_PER_PT);
+    } finally {
+      wb.dispose();
+    }
+  });
+
+  it('falls back to the platform default row when no sheet reports the undeclared height', async () => {
+    const wb = await WorkbookHandle.createDefault({ locale: 'ja', platform: 'default' });
+    try {
+      undeclare(wb, 0, true);
+      expect(wb.getSheetDefaultLayoutPx(0)?.defaultRowHeight).toBe(20);
+    } finally {
+      wb.dispose();
+    }
+  });
+});

@@ -32,7 +32,7 @@ const DEFAULT_AXIS_DEFAULTS: AxisDefaults = {
 const engineAxisDefaults = (wb: WorkbookHandle, sheet: number): AxisDefaults | null =>
   wb.getSheetDefaultLayoutPx(sheet);
 
-const platformAxisDefaults = (wb: WorkbookHandle): AxisDefaults =>
+export const platformAxisDefaults = (wb: WorkbookHandle): AxisDefaults =>
   wb.geometryPlatform === 'mac' ? MAC_AXIS_DEFAULTS : DEFAULT_AXIS_DEFAULTS;
 
 /** The tab state of `sheet`, which every sheet type carries; null when the engine does not report it. */
