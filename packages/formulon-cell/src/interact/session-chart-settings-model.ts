@@ -20,8 +20,8 @@ import type {
   ChartSeriesStyleSpec,
   ChartSpec,
 } from '../charts/types.js';
-import { sameJsonValue } from '../commands/prepared-change.js';
 import type { SessionChart } from '../store/store.js';
+import { sameJsonValue } from '../structural-equality.js';
 import {
   DEFAULT_LABELS,
   type SessionChartSettingsLabels,

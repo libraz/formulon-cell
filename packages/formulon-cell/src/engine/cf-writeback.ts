@@ -11,10 +11,10 @@ import {
   type ConditionalFormat,
   DatePeriod,
 } from '@libraz/formulon';
-import { sameJsonValue } from '../commands/prepared-change.js';
 import { iconSetSlotCount } from '../render/conditional.js';
 import type { CellFormat } from '../store/store.js';
 import type { ConditionalRule, ConditionalScalePoint } from '../store/types.js';
+import { sameJsonValue } from '../structural-equality.js';
 import { formatA1Cell, rectOfRange } from './address.js';
 import { iconSetToEngine } from './cf-icon-sets.js';
 import {

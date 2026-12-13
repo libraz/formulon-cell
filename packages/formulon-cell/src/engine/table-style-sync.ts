@@ -6,10 +6,10 @@ import {
   type PivotTableStyleAssignment,
   type StripeElement,
 } from '../commands/format-as-table.js';
-import { sameJsonValue } from '../commands/prepared-change.js';
 import { mutators, type SpreadsheetStore } from '../store/store.js';
 import { nameKey } from '../store/table-names.js';
 import type { CellFormat, TablesSlice } from '../store/types.js';
+import { sameJsonValue } from '../structural-equality.js';
 import { dxfToApply } from './cf-sync.js';
 import { dxfRecordFromApply } from './cf-writeback.js';
 import {

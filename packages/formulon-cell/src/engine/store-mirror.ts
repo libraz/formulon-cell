@@ -1,5 +1,4 @@
 import { associatePaginationEngine } from '../commands/pagination.js';
-import { sameJsonValue } from '../commands/prepared-change.js';
 import { hiddenRowsOf } from '../store/row-visibility.js';
 import {
   type CellFormat,
@@ -9,6 +8,7 @@ import {
   type State,
 } from '../store/store.js';
 import type { OutlineSummary } from '../store/types.js';
+import { sameJsonValue } from '../structural-equality.js';
 import { parseAddrKey } from './address.js';
 import { syncAutoFilterToEngine, syncHiddenRowsToEngine } from './auto-filter-sync.js';
 import { remapActiveAxisFormatOverrides, remapAxisFormatOverrides } from './axis-format-sync.js';

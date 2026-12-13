@@ -1,6 +1,5 @@
 import type { DrawingAnchorPatch } from '@libraz/formulon';
 import { AnchorKind } from '@libraz/formulon';
-import { sameJsonValue } from '../commands/prepared-change.js';
 import {
   bodyBandOrigin,
   cellRectUnclamped,
@@ -11,6 +10,7 @@ import {
 import { frozenColEnd, frozenRowEnd } from '../store/freeze-band.js';
 import { renderScale } from '../store/render-scale.js';
 import type { SessionIllustration, SpreadsheetStore } from '../store/store.js';
+import { sameJsonValue } from '../structural-equality.js';
 import { MAX_COL, MAX_ROW } from './address.js';
 import type { EngineDrawingAnchor } from './types.js';
 

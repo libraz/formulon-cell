@@ -1,5 +1,5 @@
-import { sameStructuredValue } from '../commands/prepared-change.js';
 import type { CellFormat, SheetAxisLocks, SpreadsheetStore } from '../store/store.js';
+import { sameStructuredValue } from '../structural-equality.js';
 import { addrKey, parseAddrKey } from './address.js';
 import { syncAxisFormatOverrides } from './axis-format-sync.js';
 import { cellFormatFromXfWithStatus } from './cell-format-projection.js';

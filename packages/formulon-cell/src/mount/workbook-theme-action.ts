@@ -1,12 +1,12 @@
 import { interactionControllerFor } from '../commands/interaction-controller.js';
 import type { OperationIntent } from '../commands/interaction-policy.js';
-import { sameJsonValue } from '../commands/prepared-change.js';
 import { hydrateCellFormatsFromEngine } from '../engine/cell-format-sync.js';
 import type { WorkbookTheme } from '../engine/workbook-handle-styles.js';
 import {
   WORKBOOK_THEME_PRESETS,
   type WorkbookThemePresetId,
 } from '../engine/workbook-theme-presets.js';
+import { sameJsonValue } from '../structural-equality.js';
 import type { SpreadsheetInstance } from './types.js';
 
 class WorkbookThemeRollbackError extends Error {}
