@@ -96,7 +96,8 @@ declare module './workbook.js' {
     /**
      * The functions to offer while `formula` is typed with the caret at `caret` (a UTF-16
      * offset), as the formula editor's autocomplete lists them: built-in functions in the
-     * workbook's language and the workbook's LAMBDA names. A mounted spreadsheet's
+     * workbook's language, the workbook's LAMBDA names and its host functions (see
+     * `addHostFunction`). A mounted spreadsheet's
      * `formulaHints` add to its own editor only. Null when the caret is not at a function name.
      * @example
      * workbook.suggestFunctions('=SU', 3)?.names; // ['SUBSTITUTE', 'SUBTOTAL', 'SUM', ...]
@@ -120,11 +121,12 @@ declare module './workbook.js' {
       options?: FunctionHelpOptions,
     ): FunctionCallAtCaret | null;
     /**
-     * A built-in function or LAMBDA name, given canonical or in the workbook's language: its
-     * names, argument labels and description, in the workbook's locale, as the in-cell editor
-     * shows them; there is no locale option. The description comes from the workbook's
-     * `functionMetadata`, else the engine's metadata, else the built-in text; a LAMBDA has its
-     * parameters as arguments and no description. Null for any other name.
+     * A built-in function, LAMBDA name or host function, given canonical or in the workbook's
+     * language: its names, argument labels and description, in the workbook's locale, as the
+     * in-cell editor shows them; there is no locale option. The description comes from the
+     * workbook's `functionMetadata`, else the engine's metadata, else the built-in text; a LAMBDA
+     * has its parameters as arguments and no description, and a host function its declared
+     * parameters and description. Null for any other name.
      */
     describeFunction(name: string, options?: FunctionHelpOptions): FunctionDescription | null;
   }

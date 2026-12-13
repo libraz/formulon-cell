@@ -1,4 +1,10 @@
-import { type CalcMode, type ProfileId, RefMode, StatusCode } from '@libraz/formulon';
+import {
+  type CalcMode,
+  type HostFunction,
+  type ProfileId,
+  RefMode,
+  StatusCode,
+} from '@libraz/formulon';
 import { cloneAddr, rangeOfRect } from './address.js';
 import {
   CALC_MODE_MANUAL,
@@ -283,6 +289,13 @@ export abstract class WorkbookHandleFormulasMethods {
     if (!this.capabilities.functionMetadata) return null;
     const names = orFallback(null, () => moduleOf(this).listFunctionNames());
     return names ? [...names] : null;
+  }
+
+  /** The functions the host registered on this workbook, in registration order; none under the
+   *  stub engine. */
+  hostFunctions(): readonly HostFunction[] {
+    assertAlive(this);
+    return orFallback([], () => [...wb(this).listHostFunctions()]);
   }
 
   /** Register a host-supplied function-metadata provider — a map of canonical

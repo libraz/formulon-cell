@@ -14,7 +14,10 @@ const DEFINED = [
   { name: 'RATE1', formula: 'Sheet1!$A$1', localSheetId: -1 },
   { name: 'OtherSheetFn', formula: 'LAMBDA(x, x)', localSheetId: 1 },
 ];
-const workbook = { definedNames: () => DEFINED } as unknown as WorkbookHandle;
+const workbook = {
+  definedNames: () => DEFINED,
+  hostFunctions: () => [],
+} as unknown as WorkbookHandle;
 
 const listRows = (): string[] =>
   [...document.querySelectorAll('.fc-autocomplete__list > *')].map((row) =>

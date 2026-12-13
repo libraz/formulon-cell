@@ -1,6 +1,19 @@
 // Public entry of @libraz/formulon-cell: mount(), the Workbook facade and the types their
 // signatures use. Ribbon pieces live in ./toolbar, features in ./extensions.
 
+export type {
+  HostArea,
+  HostCall,
+  HostCaller,
+  HostFunction,
+  HostFunctionCallback,
+  HostFunctionInput,
+  HostFunctionMode,
+  HostParam,
+  HostParamInput,
+  HostParamKind,
+  HostReference,
+} from '@libraz/formulon';
 export type { Chart } from './api/chart.js';
 export type { Drawing, DrawingRef, Picture, Shape, Slicer } from './api/drawing.js';
 export { type SpreadsheetFailure, spreadsheetFailureOf } from './api/errors.js';

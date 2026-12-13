@@ -80,6 +80,7 @@ import { SHEET_FORMAT_MEMBERS, WORKBOOK_FORMAT_MEMBERS } from './sheet-format.js
 import { SHEET_STRUCTURE_MEMBERS, WORKBOOK_NAME_MEMBERS } from './sheet-structure.js';
 import { SHEET_TABLE_MEMBERS, TABLE_MEMBERS, Table, WORKBOOK_TABLE_MEMBERS } from './table.js';
 import { WORKBOOK_CALC_MEMBERS } from './workbook-calc.js';
+import { WORKBOOK_HOST_FUNCTION_MEMBERS } from './workbook-host-functions.js';
 import { WORKBOOK_PEOPLE_MEMBERS } from './workbook-people.js';
 
 // Each module augments Sheet/Workbook; a type re-export keeps its declarations in the published
@@ -1115,6 +1116,7 @@ installMembers(SHEET_HOST, SHEET_FIND_MEMBERS);
 installMembers(WORKBOOK_HOST, WORKBOOK_NAME_MEMBERS);
 installMembers(WORKBOOK_HOST, WORKBOOK_FORMAT_MEMBERS);
 installMembers(WORKBOOK_HOST, WORKBOOK_CALC_MEMBERS);
+installMembers(WORKBOOK_HOST, WORKBOOK_HOST_FUNCTION_MEMBERS);
 installMembers(WORKBOOK_HOST, WORKBOOK_PEOPLE_MEMBERS);
 installMembers(WORKBOOK_OOXML_HOST, WORKBOOK_OOXML_MEMBERS);
 installMembers(SHEET_OOXML_HOST, SHEET_OOXML_MEMBERS);

@@ -27,21 +27,36 @@ const resolveFunctionName = (wb: WorkbookHandle, rawName: string): string =>
   wb.canonicalizeFunctionName(rawName, inputCatalogLocale(wb).ordinal) ||
   rawName.toLocaleUpperCase();
 
+/** The workbook's LAMBDA names visible from `sheet`, then its host functions a LAMBDA name does
+ *  not shadow, keyed by the lower-cased name. */
+const workbookFunctions = (wb: WorkbookHandle, sheet: number) => {
+  const out: Map<string, { name: string; params: string[]; description?: string }> =
+    collectLambdaFunctions(wb.definedNames(), sheet);
+  for (const fn of wb.hostFunctions()) {
+    const key = fn.name.toLocaleLowerCase();
+    if (out.has(key)) continue;
+    const params = fn.params.map((param) => param.name);
+    out.set(key, { name: fn.name, params, description: fn.description ?? undefined });
+  }
+  return out;
+};
+
 /** The custom functions a formula can call from the edited sheet: the host's registered
- *  hints, then the workbook's LAMBDA names with their parameters as argument labels. */
+ *  hints, then the workbook's LAMBDA names and host functions with their parameters as argument
+ *  labels. */
 export function workbookCustomFunctions(
   getWb: () => WorkbookHandle,
   getSheet: () => number,
   hints: { list: () => readonly string[]; args: CustomFunctionArgs },
 ): Required<Pick<AutocompleteDeps, 'getCustomFunctions' | 'getCustomFunctionArgs'>> {
-  const lambdas = () => collectLambdaFunctions(getWb().definedNames(), getSheet());
+  const functions = () => workbookFunctions(getWb(), getSheet());
   return {
     getCustomFunctions: () => [
       ...hints.list(),
-      ...Array.from(lambdas().values(), (lambda) => lambda.name),
+      ...Array.from(functions().values(), (fn) => fn.name),
     ],
     getCustomFunctionArgs: (name) =>
-      hints.args(name) ?? lambdas().get(name.toLocaleLowerCase())?.params,
+      hints.args(name) ?? functions().get(name.toLocaleLowerCase())?.params,
   };
 }
 
@@ -164,7 +179,9 @@ export function workbookFunctionHelp(wb: WorkbookHandle, sheet: number) {
         name,
         localizedName: builtIn ? (argCatalog.getFunctionDisplayName(name) ?? name) : name,
         args: FUNCTION_SIGNATURES[name] ?? lambdaArgs ?? [],
-        description: builtIn ? (catalog.getFunctionDetails(name)?.description ?? '') : '',
+        description: builtIn
+          ? (catalog.getFunctionDetails(name)?.description ?? '')
+          : (workbookFunctions(wb, sheet).get(name.toLocaleLowerCase())?.description ?? ''),
       };
     },
   };

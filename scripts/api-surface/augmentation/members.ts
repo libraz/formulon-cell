@@ -5,6 +5,7 @@ import type { Sheet, Workbook } from '@libraz/formulon-cell';
 export const workbookMembers = (wb: Workbook) => [
   wb.setCalcMode, // workbook-calc
   wb.listPeople, // workbook-people
+  wb.addHostFunction, // workbook-host-functions
   wb.setDefinedName, // sheet-structure (names)
   wb.listPivotCaches, // pivot-cache
 ];

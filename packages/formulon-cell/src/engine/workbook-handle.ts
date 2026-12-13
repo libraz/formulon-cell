@@ -297,6 +297,7 @@ export class WorkbookHandle {
       : module.Workbook.createForProfile(engineProfileIdFor(locale ?? 'en', platform));
     const handle = new WorkbookHandle(module, wb);
     handle.geometryPlatform = platform;
+    handle.publishHostResults();
     return handle;
   }
 
@@ -317,8 +318,19 @@ export class WorkbookHandle {
       : module.Workbook.load(bytes);
     const handle = new WorkbookHandle(module, wb);
     if (platform !== undefined) handle.geometryPlatform = platform;
+    handle.publishHostResults();
     handle.loadLosses = loadDiagnosticsFromEngine(wb.getDiagnostics());
     return handle;
+  }
+
+  /** Calculates the results host functions deliver after the edit that called them, once per
+   *  delivery turn, as an edit does. A delivery with nothing left to calculate (a late result of a
+   *  removed function) publishes nothing; Manual keeps `#BUSY!` until the next recalc. */
+  private publishHostResults(): void {
+    if (this.isStub) return;
+    this.wb.setHostResultListener(() => {
+      if (this.wb.hasDirtyCells()) this.recalcAuto();
+    });
   }
 
   /** True when the JS fallback stub is providing the engine surface. */
