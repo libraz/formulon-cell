@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  argbToCssColor,
   borderRecordFromFormat,
   borderRecordToFormat,
   buildXfRecord,
@@ -16,12 +15,13 @@ import {
   textDirectionToReadingOrder,
   textRotationToCellRotation,
 } from '../../../src/engine/format-writeback.js';
+import { cssColorFromArgb } from '../../../src/engine/theme-color.js';
 import type { FillRecord } from '../../../src/engine/types.js';
 
 const rgb = (argb: number) => ({ kind: 1 as const, argb, theme: 0, tint: 0, indexed: 0 });
 const NONE = { kind: 0 as const, argb: 0, theme: 0, tint: 0, indexed: 0 };
 
-describe('cssColorToArgb / argbToCssColor', () => {
+describe('cssColorToArgb / cssColorFromArgb', () => {
   it('parses #rrggbb', () => {
     expect(cssColorToArgb('#FF0000')).toBe(0xffff0000);
     expect(cssColorToArgb('#00ff00')).toBe(0xff00ff00);
@@ -53,14 +53,14 @@ describe('cssColorToArgb / argbToCssColor', () => {
   });
 
   it('round-trips opaque colors as #rrggbb', () => {
-    expect(argbToCssColor(0xffff0000)).toBe('#ff0000');
-    expect(argbToCssColor(0xff00ff00)).toBe('#00ff00');
-    expect(argbToCssColor(0xff000000)).toBe('#000000');
+    expect(cssColorFromArgb(0xffff0000)).toBe('#ff0000');
+    expect(cssColorFromArgb(0xff00ff00)).toBe('#00ff00');
+    expect(cssColorFromArgb(0xff000000)).toBe('#000000');
   });
 
   it('ignores the alpha byte like the spreadsheet does', () => {
-    expect(argbToCssColor(0x80ff0000)).toBe('#ff0000');
-    expect(argbToCssColor(0x00ff0000)).toBe('#ff0000');
+    expect(cssColorFromArgb(0x80ff0000)).toBe('#ff0000');
+    expect(cssColorFromArgb(0x00ff0000)).toBe('#ff0000');
   });
 });
 

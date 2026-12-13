@@ -12,7 +12,7 @@ import {
   cellStyleKeysByXfId,
   collectNamedStyles,
 } from '../../../../src/engine/cell-style-writeback.js';
-import { argbToCssColor } from '../../../../src/engine/format-writeback.js';
+import { cssColorFromArgb } from '../../../../src/engine/theme-color.js';
 import { WorkbookHandle } from '../../../../src/engine/workbook-handle.js';
 import { createSpreadsheetStore, mutators } from '../../../../src/store/store.js';
 import { macStyleOracle } from './fixtures.js';
@@ -436,8 +436,8 @@ describe('CELL_STYLES', () => {
       expect(resolvedFill).not.toBeNull();
       if (!resolvedFont || !resolvedFill) return;
       const resolvedColors = {
-        color: argbToCssColor(resolvedFont.color?.argb ?? 0),
-        fill: argbToCssColor(resolvedFill.foreground?.argb ?? 0),
+        color: cssColorFromArgb(resolvedFont.color?.argb ?? 0),
+        fill: cssColorFromArgb(resolvedFill.foreground?.argb ?? 0),
       };
       expect(
         cellStyleCommands.resolveCellStyleFormat('checkCell', workbook, 'excel365Mac'),
@@ -616,8 +616,8 @@ describe('CELL_STYLES', () => {
       expect(resolvedFill).not.toBeNull();
       if (!resolvedFont || !resolvedFill) return;
       const resolvedColors = {
-        color: argbToCssColor(resolvedFont.color?.argb ?? 0),
-        fill: argbToCssColor(resolvedFill.foreground?.argb ?? 0),
+        color: cssColorFromArgb(resolvedFont.color?.argb ?? 0),
+        fill: cssColorFromArgb(resolvedFill.foreground?.argb ?? 0),
       };
       expect(
         cellStyleCommands.resolveCellStyleFormat('accent1_40', workbook, 'excel365Mac'),

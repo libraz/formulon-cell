@@ -215,15 +215,6 @@ export function cssColorToArgb(color: string): number | null {
   return null;
 }
 
-/** Render an ARGB packed integer as `#rrggbb`. The spreadsheet ignores the
- *  alpha byte of cell colours (`00FF0000` paints opaque red), so it is dropped. */
-export function argbToCssColor(argb: number): string {
-  const r = (argb >>> 16) & 0xff;
-  const g = (argb >>> 8) & 0xff;
-  const b = argb & 0xff;
-  return `#${hex2(r)}${hex2(g)}${hex2(b)}`;
-}
-
 function packArgb(a: number, r: number, g: number, b: number): number {
   return (((a & 0xff) << 24) | ((r & 0xff) << 16) | ((g & 0xff) << 8) | (b & 0xff)) >>> 0;
 }
@@ -236,10 +227,6 @@ function clamp255(n: number): number {
 function clamp01(n: number): number {
   if (Number.isNaN(n)) return 1;
   return Math.max(0, Math.min(1, n));
-}
-
-function hex2(n: number): string {
-  return n.toString(16).padStart(2, '0');
 }
 
 /** A compact subset of CSS named colors. We only ship the common desktop spreadsheets

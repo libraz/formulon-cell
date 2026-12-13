@@ -15,7 +15,7 @@ import type {
 } from '../store/store.js';
 import { fontCssPxToPoints, fontPointsToCssPx } from './font-units.js';
 import { colorArgb, literalColor } from './style-records.js';
-import { argbToCssColor, cssColorToArgb } from './theme-color.js';
+import { cssColorFromArgb, cssColorToArgb } from './theme-color.js';
 import type { BorderRecord, BorderSide, FillRecord, FontRecord } from './types.js';
 
 export {
@@ -25,7 +25,7 @@ export {
   numFmtToFormatCode,
   numFmtWithDecimals,
 } from './num-fmt-code.js';
-export { argbToCssColor, cssColorToArgb } from './theme-color.js';
+export { cssColorToArgb } from './theme-color.js';
 
 /** Default font name + size used when a CellFormat omits these. Mirrors the
  *  workbook's default font; matches "Calibri 11". */
@@ -501,7 +501,7 @@ export function fontRecordToFormat(
   if (underline) out.underline = underline;
   const fontArgb = colorArgb(rec.color);
   if (fontArgb !== BLACK_ARGB && fontArgb !== NO_COLOR_ARGB) {
-    out.color = argbToCssColor(fontArgb);
+    out.color = cssColorFromArgb(fontArgb);
   }
   if (rec.outline) out.fontOutline = true;
   if (rec.shadow) out.fontShadow = true;
@@ -527,7 +527,7 @@ export function fillRecordToFormat(
         bottom: g.bottom,
         stops: g.stops.map((stop) => ({
           position: stop.position,
-          color: argbToCssColor(colorArgb(stop.color)),
+          color: cssColorFromArgb(colorArgb(stop.color)),
         })),
       },
     };
@@ -539,18 +539,18 @@ export function fillRecordToFormat(
     // A cell's solid fill without a foreground (`00000000` is read as none)
     // paints black; a differential format's fill takes its colour elsewhere.
     if (fgArgb === NO_COLOR_ARGB && rec.foreground?.kind !== LITERAL_COLOR_KIND) {
-      return options.cell ? { fill: argbToCssColor(NO_COLOR_ARGB) } : {};
+      return options.cell ? { fill: cssColorFromArgb(NO_COLOR_ARGB) } : {};
     }
-    return { fill: argbToCssColor(fgArgb) };
+    return { fill: cssColorFromArgb(fgArgb) };
   }
   const pattern = FILL_PATTERN_FROM_ORDINAL.get(rec.pattern);
   if (!pattern) {
     const preservedColor = bgArgb || fgArgb;
-    return preservedColor === NO_COLOR_ARGB ? {} : { fill: argbToCssColor(preservedColor) };
+    return preservedColor === NO_COLOR_ARGB ? {} : { fill: cssColorFromArgb(preservedColor) };
   }
   const out: Partial<CellFormat> = { fillPattern: pattern };
-  if (bgArgb !== NO_COLOR_ARGB) out.fill = argbToCssColor(bgArgb);
-  if (fgArgb !== NO_COLOR_ARGB) out.fillPatternColor = argbToCssColor(fgArgb);
+  if (bgArgb !== NO_COLOR_ARGB) out.fill = cssColorFromArgb(bgArgb);
+  if (fgArgb !== NO_COLOR_ARGB) out.fillPatternColor = cssColorFromArgb(fgArgb);
   return out;
 }
 
@@ -592,7 +592,7 @@ export function borderRecordToFormat(rec: BorderRecord): Partial<CellFormat> {
     const out: { style: typeof style; color?: string } = { style };
     const sideArgb = colorArgb(s.color);
     if (sideArgb !== BLACK_ARGB && sideArgb !== NO_COLOR_ARGB) {
-      out.color = argbToCssColor(sideArgb);
+      out.color = cssColorFromArgb(sideArgb);
     }
     return out;
   };

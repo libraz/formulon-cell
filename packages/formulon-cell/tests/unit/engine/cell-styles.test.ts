@@ -16,7 +16,7 @@ import {
   computeNamedCellStyles,
   type NamedCellStylesView,
 } from '../../../src/engine/cell-styles-meta.js';
-import { argbToCssColor } from '../../../src/engine/format-writeback.js';
+import { cssColorFromArgb } from '../../../src/engine/theme-color.js';
 import { WorkbookHandle } from '../../../src/engine/workbook-handle.js';
 import { createSpreadsheetStore, mutators } from '../../../src/store/store.js';
 
@@ -703,8 +703,8 @@ describe('named-style engine publication', () => {
       expect(resolvedFont).not.toBeNull();
       expect(resolvedFill).not.toBeNull();
       if (!resolvedFont || !resolvedFill) return;
-      const hydratedFontColor = argbToCssColor(resolvedFont.color?.argb ?? 0);
-      const hydratedFillColor = argbToCssColor(resolvedFill.foreground?.argb ?? 0);
+      const hydratedFontColor = cssColorFromArgb(resolvedFont.color?.argb ?? 0);
+      const hydratedFillColor = cssColorFromArgb(resolvedFill.foreground?.argb ?? 0);
 
       const numFmtId = wb.addNumFmtCode('0.00');
       const currentXfId = wb.addXfRecord({
