@@ -53,6 +53,7 @@ import { installDrawingObjectsMethods } from './workbook-handle-drawing-objects.
 import { installFormulasMethods } from './workbook-handle-formulas.js';
 import { installLayoutMethods } from './workbook-handle-layout.js';
 import { installPivotMethods } from './workbook-handle-pivot.js';
+import { installPivotCacheMethods } from './workbook-handle-pivot-cache.js';
 import { installPrintMethods } from './workbook-handle-print.js';
 import { installProtectionMethods } from './workbook-handle-protection.js';
 import { installStylesMethods } from './workbook-handle-styles.js';
@@ -1523,6 +1524,7 @@ installDrawingObjectsMethods(WorkbookHandle);
 installFormulasMethods(WorkbookHandle);
 installLayoutMethods(WorkbookHandle);
 installPivotMethods(WorkbookHandle);
+installPivotCacheMethods(WorkbookHandle);
 installPrintMethods(WorkbookHandle);
 installProtectionMethods(WorkbookHandle);
 installStylesMethods(WorkbookHandle);

@@ -3,15 +3,11 @@ import type {
   CivilTimeInput,
   Formulon,
   Pivot,
-  PivotCache,
-  PivotCacheField,
   PivotCacheOptions,
   PivotCacheOptionsPatch,
   PivotOptions,
   PivotOptionsPatch,
-  PivotWorksheetSourceInput,
 } from '@libraz/formulon';
-import { StatusCode } from '@libraz/formulon';
 import { rangeOfRect } from './address.js';
 import {
   isEmptyPivotLayout,
@@ -35,12 +31,11 @@ import {
   dateGroupingOf,
   fromNativeValue,
   pivotCellItemLabel,
-  toCacheValue,
   toDataFieldInput,
   toFilterInput,
   toFilterSpec,
 } from './pivot-engine-codec.js';
-import { isFormulonError, orFallback, orFallbackEdit } from './result.js';
+import { orFallback, orFallbackEdit } from './result.js';
 import { type SpillOccupantSource, spillBlockers, spillOccupancy } from './spill-blockers.js';
 import type {
   Addr,
@@ -51,7 +46,6 @@ import type {
   PivotFieldSpec,
   PivotFilterSpec,
   PivotReportLayout,
-  PivotWorksheetSource,
   Range,
   Workbook,
 } from './types.js';
@@ -86,10 +80,6 @@ function assertAlive(handle: unknown): void {
 
 function pivotOf(handle: unknown, sheet: number, pivotIdx: number): Pivot {
   return rawWb(handle).sheet(sheet).pivot(pivotIdx);
-}
-
-function cacheOf(handle: unknown, cacheId: number): PivotCache {
-  return rawWb(handle).pivotCache(cacheId);
 }
 
 /** Number of reports on `sheet`; null when the sheet cannot be read. */
@@ -200,6 +190,9 @@ export abstract class WorkbookHandlePivotMethods {
   ): Iterable<{ addr: Addr; value: CellValue; formula: string | null }>;
 
   abstract cellFormula(addr: Addr): string | null;
+  abstract pivotCacheIds(): number[];
+  abstract pivotCacheFieldNames(cacheId: number): string[];
+  abstract pivotCacheSharedItems(cacheId: number, fieldIdx: number): CellValue[];
 
   /** Reports on `sheet` held at #SPILL!: by cells in the way, or by running past the sheet edge,
    *  in which case `needed` is the part inside the grid. */
@@ -452,164 +445,6 @@ export abstract class WorkbookHandlePivotMethods {
       }
     }
     return out;
-  }
-
-  pivotCacheCount(): number {
-    assertAlive(this);
-    if (!this.capabilities.pivotTableMutate) return 0;
-    return orFallback(0, () => rawWb(this).listPivotCaches().length);
-  }
-
-  pivotCacheIds(): number[] {
-    assertAlive(this);
-    if (!this.capabilities.pivotTableMutate) return [];
-    return orFallback([], () =>
-      rawWb(this)
-        .listPivotCaches()
-        .map((cache) => cache.cacheId),
-    );
-  }
-
-  createPivotCache(requestedId = 0): number {
-    assertAlive(this);
-    if (!this.capabilities.pivotTableMutate) return -1;
-    // 0 asks the engine to assign the id.
-    return orFallback(-1, () => rawWb(this).addPivotCache(requestedId || null).cacheId);
-  }
-
-  removePivotCache(cacheId: number): boolean {
-    assertAlive(this);
-    if (!this.capabilities.pivotTableMutate) return false;
-    return orFallback(false, () => {
-      rawWb(this).removePivotCache(cacheId);
-      return true;
-    });
-  }
-
-  getPivotCacheWorksheetSource(cacheId: number): PivotWorksheetSource | null {
-    assertAlive(this);
-    if (!this.capabilities.pivotCacheSource) return null;
-    return orFallback(null, () => cacheOf(this, cacheId).getWorksheetSource());
-  }
-
-  setPivotCacheWorksheetSource(cacheId: number, source: PivotWorksheetSourceInput | null): boolean {
-    assertAlive(this);
-    if (!this.capabilities.pivotCacheSource) return false;
-    return orFallbackEdit(false, () => {
-      cacheOf(this, cacheId).setWorksheetSource(source);
-      return true;
-    });
-  }
-
-  pivotCacheFieldCount(cacheId: number): number {
-    assertAlive(this);
-    if (!this.capabilities.pivotTableMutate) return 0;
-    return orFallback(0, () => cacheOf(this, cacheId).listFields().length);
-  }
-
-  /** The fields of a pivot cache with the value kinds their source column holds. */
-  pivotCacheFields(cacheId: number): readonly PivotCacheField[] {
-    assertAlive(this);
-    if (!this.capabilities.pivotTableMutate) return [];
-    return orFallback([], () => cacheOf(this, cacheId).listFields());
-  }
-
-  /** Rebuilds a cache from its worksheet source and re-projects its reports, as Refresh does.
-   *  Returns the engine's status code when it refuses, else null. */
-  refreshPivotCache(cacheId: number): number | null {
-    assertAlive(this);
-    if (!this.capabilities.pivotTableMutate) return StatusCode.NotImplemented;
-    try {
-      cacheOf(this, cacheId).refresh();
-      return null;
-    } catch (e) {
-      if (!isFormulonError(e)) throw e;
-      return e.code;
-    }
-  }
-
-  pivotCacheFieldNames(cacheId: number): string[] {
-    assertAlive(this);
-    if (!this.capabilities.pivotTableMutate) return [];
-    return orFallback([], () =>
-      cacheOf(this, cacheId)
-        .listFields()
-        .map((field) => field.name),
-    );
-  }
-
-  /** Shared items of a pivot cache field, in the index order `<item x="N">`
-   *  addresses. */
-  pivotCacheSharedItems(cacheId: number, fieldIdx: number): CellValue[] {
-    assertAlive(this);
-    if (!this.capabilities.pivotTableMutate) return [];
-    return orFallback([], () =>
-      cacheOf(this, cacheId)
-        .listFieldSharedItems(fieldIdx)
-        .map((item) => fromNativeValue(item.value)),
-    );
-  }
-
-  addPivotCacheField(cacheId: number, name: string): number {
-    assertAlive(this);
-    if (!this.capabilities.pivotTableMutate) return -1;
-    return orFallbackEdit(-1, () => cacheOf(this, cacheId).addField(name));
-  }
-
-  clearPivotCacheFields(cacheId: number): boolean {
-    assertAlive(this);
-    if (!this.capabilities.pivotTableMutate) return false;
-    return orFallbackEdit(false, () => {
-      cacheOf(this, cacheId).clearFields();
-      return true;
-    });
-  }
-
-  addPivotCacheSharedItem(cacheId: number, fieldIdx: number, value: CellValue): boolean {
-    assertAlive(this);
-    if (!this.capabilities.pivotTableMutate) return false;
-    return orFallbackEdit(false, () => {
-      cacheOf(this, cacheId).addFieldSharedItem(fieldIdx, toCacheValue(value));
-      return true;
-    });
-  }
-
-  clearPivotCacheSharedItems(cacheId: number, fieldIdx: number): boolean {
-    assertAlive(this);
-    if (!this.capabilities.pivotTableMutate) return false;
-    return orFallbackEdit(false, () => {
-      cacheOf(this, cacheId).clearFieldSharedItems(fieldIdx);
-      return true;
-    });
-  }
-
-  addPivotCacheRecord(cacheId: number): number {
-    assertAlive(this);
-    if (!this.capabilities.pivotTableMutate) return -1;
-    return orFallbackEdit(-1, () => cacheOf(this, cacheId).addRecord());
-  }
-
-  clearPivotCacheRecords(cacheId: number): boolean {
-    assertAlive(this);
-    if (!this.capabilities.pivotTableMutate) return false;
-    return orFallbackEdit(false, () => {
-      cacheOf(this, cacheId).clearRecords();
-      return true;
-    });
-  }
-
-  setPivotCacheRecordValue(
-    cacheId: number,
-    recordIdx: number,
-    fieldIdx: number,
-    value: CellValue,
-  ): boolean {
-    assertAlive(this);
-    if (!this.capabilities.pivotTableMutate) return false;
-    return orFallbackEdit(false, () => {
-      cacheOf(this, cacheId).setRecordValue(recordIdx, fieldIdx, toCacheValue(value));
-      return true;
-    });
   }
 
   createPivotTable(
