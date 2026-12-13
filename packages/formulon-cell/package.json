@@ -90,11 +90,11 @@
   },
   "devDependencies": {
     "@libraz/gridsmith": "github:libraz/gridsmith#commit=9a8978a31ee8b48a3ad5b611fea2479c478f9604",
-    "@vitest/coverage-v8": "5.1.0",
+    "@vitest/coverage-v8": "5.1.2",
     "happy-dom": "21.0.4",
     "typescript": "6.0.3",
     "unplugin-dts": "1.1.2",
-    "vite": "8.3.8",
-    "vitest": "5.1.0"
+    "vite": "8.4.2",
+    "vitest": "5.1.2"
   }
 }

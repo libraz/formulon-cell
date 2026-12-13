@@ -4,7 +4,7 @@
   "type": "module",
   "description": "Monorepo for @libraz/formulon-cell — a spreadsheet UI library for the formulon WASM calc engine.",
   "license": "Apache-2.0",
-  "packageManager": "yarn@4.18.1",
+  "packageManager": "yarn@4.19.0",
   "workspaces": [
     "packages/*",
     "apps/react-demo",
@@ -34,12 +34,12 @@
     "engine:build-local": "node scripts/build-local-formulon.mjs"
   },
   "devDependencies": {
-    "@axe-core/playwright": "4.14.0",
-    "@biomejs/biome": "2.6.7",
-    "@playwright/test": "^1.65.1",
-    "playwright-core": "^1.65.1",
+    "@axe-core/playwright": "4.14.1",
+    "@biomejs/biome": "2.6.10",
+    "@playwright/test": "^1.66.0",
+    "playwright-core": "^1.66.0",
     "typescript": "6.0.3",
-    "vite": "8.3.8",
-    "vitest": "^5.1.0"
+    "vite": "8.4.2",
+    "vitest": "^5.1.2"
   }
 }
