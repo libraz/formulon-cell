@@ -15,6 +15,7 @@ import type {
   SpreadsheetStore,
   State,
 } from '../store/store.js';
+import { cloneConditionalRule } from '../store/types/conditional-rule.js';
 import type {
   CustomTableStyle,
   PivotTableStyleAssignment,
@@ -264,10 +265,6 @@ export function recordLayoutChange(
     same: sameLayoutSnapshot,
   });
 }
-
-/** Rules are plain data nested several levels deep (thresholds, endpoints,
- *  custom icons, applied borders), so a snapshot must not share any of it. */
-const cloneConditionalRule = (rule: ConditionalRule): ConditionalRule => structuredClone(rule);
 
 export function captureConditionalRulesSnapshot(state: State): ConditionalRule[] {
   return state.conditional.rules.map(cloneConditionalRule);
