@@ -324,7 +324,6 @@ const seed = async (
         }
       });
       instance.history.clear();
-      workbook.recalc();
       if (ref) instance.selection.set(ref);
     },
     { cells, ref: selection ? rangeRef(selection) : null },
