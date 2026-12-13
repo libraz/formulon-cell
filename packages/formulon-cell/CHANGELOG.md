@@ -29,6 +29,7 @@ Requires `@libraz/formulon` 0.20.0. `@libraz/formulon-cell-react` and `@libraz/f
 - Formulas: function help and autocomplete show a LAMBDA name as the workbook spells it instead of in capitals.
 - Conditional formatting: undoing an edit to a rule's thresholds, data-bar endpoints, icons or borders restores the rule, and editing a rule duplicated in Manage Rules no longer changes the rule it was copied from, so Cancel leaves the original as it was.
 - Charts and drawings: `selection.set`, `selection.extend` and `viewport.scrollTo` release a selected chart, shape or picture, so the Quick Analysis button appears for the new range.
+- Workbook swap: replacing the mounted workbook with `update({ workbook })` no longer leaves the previous workbook's merges, charts, drawing order and page setup on sheets other than the active one, or its named sheet views and sheet background pictures on the new workbook.
 
 ## 0.15.3 — 2026-11-23
 
