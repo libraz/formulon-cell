@@ -1,10 +1,10 @@
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { readCssWithImports } from '../../helpers/css.js';
 
 const stylesDir = join(__dirname, '../../../src/styles');
 const rule = (file: string, selector: string): string => {
-  const css = readFileSync(join(stylesDir, file), 'utf8');
+  const css = readCssWithImports(join(stylesDir, file));
   const start = css.indexOf(`${selector} {`);
   expect(start, `${selector} in ${file}`).toBeGreaterThanOrEqual(0);
   return css.slice(start, css.indexOf('}', start));

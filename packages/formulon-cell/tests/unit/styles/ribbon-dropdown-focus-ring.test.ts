@@ -1,13 +1,13 @@
-import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { readCssWithImports } from '../../helpers/css.js';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 
 /** Rules whose selector puts a ribbon dropdown button in :focus-visible. */
 const focusRules = (file: string): { selector: string; body: string }[] =>
-  [...readFileSync(join(root, file), 'utf8').matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+  [...readCssWithImports(join(root, file)).matchAll(/([^{}]+)\{([^{}]*)\}/g)]
     .map((m) => ({ selector: (m[1] ?? '').trim(), body: m[2] ?? '' }))
     .filter((rule) => /rb-dd__btn:focus-visible/.test(rule.selector));
 

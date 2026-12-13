@@ -2,6 +2,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { readCssWithImports } from '../../helpers/css.js';
 
 const styleRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../../src/styles/core');
 
@@ -170,7 +171,7 @@ describe('overlay z-index tiers', () => {
       `z-index: var(--fc-z-grid, ${expectedTierValues.grid});`,
     );
     const toolbarCss = walkCss(resolve(styleRoot, '../toolbar')).join('\n');
-    const macCss = readFileSync(resolve(styleRoot, '../platform-mac.css'), 'utf8');
+    const macCss = readCssWithImports(resolve(styleRoot, '../platform-mac.css'));
     const popover = `var(--fc-z-popover, ${expectedTierValues.popover})`;
     for (const selector of [
       '.fc-tb__submenu',

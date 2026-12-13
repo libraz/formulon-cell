@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -7,6 +6,7 @@ import { addrKey } from '../../../src/engine/address.js';
 import type { SpreadsheetInstance } from '../../../src/mount/types.js';
 import { createSpreadsheetStore, mutators } from '../../../src/store/store.js';
 import { createMacCellStylesGallery } from '../../../src/toolbar/ribbon/mac/home-styles-gallery.js';
+import { readCssWithImports } from '../../helpers/css.js';
 
 const build = () => {
   const host = document.createElement('div');
@@ -124,7 +124,7 @@ describe('Mac Home cell styles gallery subscription', () => {
 
 describe('Mac Home cell styles gallery responsive states', () => {
   const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
-  const css = readFileSync(join(root, 'src/styles/platform-mac.css'), 'utf8');
+  const css = readCssWithImports(join(root, 'src/styles/platform-mac.css'));
   const block = css.slice(css.indexOf('/* Mac Home cell styles gallery')).replace(/\s+/g, ' ');
   const rule = (selector: string): string => {
     const at = block.indexOf(selector);

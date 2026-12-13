@@ -1,0 +1,64 @@
+@layer fc.chrome {
+  .fc-host[data-fc-platform="mac"] {
+    --fc-font-ui-fallback:
+      -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic UI", "Segoe UI", sans-serif;
+    --fc-text-cell: 12px;
+    /* 12 pt canonical; the 0.75 screen scale paints it at 12 px. */
+    --fc-cell-text-size: 16px;
+    --fc-formulabar-namebox-width: 87px;
+    --fc-formulabar-height: 28px;
+    --fc-sheetbar-height: 26px;
+    --fc-sheetbar-tab-min-width: 0;
+    --fc-sheetbar-tab-max-width: none;
+  }
+}
+
+/* Light palette on Mac, measured from Excel for Mac: the selection green, the
+ * header fills and rules, the gridlines and the range shading (a 22% darkening,
+ * so gridlines under it stay visible). Dark and contrast palettes keep their own
+ * values. */
+@layer fc.theme {
+  :is(.fc-host, .fc-overlay-portal)[data-fc-platform="mac"]:is(
+    [data-fc-theme="paper"],
+    :not([data-fc-theme])
+  ) {
+    --fc-accent: #217346;
+    --fc-accent-strong: #185c37;
+    --fc-header-fg-active: #217346;
+    --fc-bg-header: #f3f3f3;
+    --fc-header-bg: #fafafa;
+    /* The strips shade from 253 at the outer edge to 247 at the grid. */
+    --fc-header-strip-outer: #fdfdfd;
+    --fc-header-strip-inner: #f7f7f7;
+    /* Separators shade from 251 at the outer edge to 221 at the grid. */
+    --fc-header-rule-outer: #fbfbfb;
+    --fc-header-rule: #dddcda;
+    --fc-header-fg: #5e5e5e;
+    /* A selected header is only refilled and recoloured: no bar, same weight. */
+    --fc-header-active-bar: transparent;
+    --fc-header-fg-active-weight: 400;
+    /* Ribbon buttons: hover 242, checked 229, pressed 204. */
+    --fc-tb-ribbon-hover: #f2f2f2;
+    --fc-tb-ribbon-checked: #e5e5e5;
+    --fc-tb-ribbon-pressed: #cccccc;
+    /* Outline gutter 230; level buttons 198 border (top and left ramp
+     * 209 -> 190), 239 top highlight, face 251 -> 234, digit 102, 247 shadow. */
+    --fc-outline-gutter-bg: #e6e6e6;
+    --fc-outline-button-face-top: #fbfbfb;
+    --fc-outline-button-face-bottom: #eaeaee;
+    --fc-outline-button-border: #c6c6c8;
+    --fc-outline-button-fg: #666666;
+    --fc-outline-button-shadow: #f7f7f7;
+    --fc-outline-button-highlight: #efefef;
+    --fc-outline-button-edge-start: #d1d1d1;
+    --fc-outline-button-edge-end: #bebebe;
+    /* Brackets and dots 153; toggle border 138, minus 51. */
+    --fc-outline-rule: #999999;
+    --fc-outline-toggle-border: #8a8a8a;
+    --fc-outline-toggle-fg: #333333;
+    --fc-rule: #d4d4d4;
+    --fc-rule-strong: #bcbbba;
+    --fc-accent-soft: rgba(0, 0, 0, 0.224);
+    --fc-hover-stripe: rgba(33, 115, 70, 0.025);
+  }
+}

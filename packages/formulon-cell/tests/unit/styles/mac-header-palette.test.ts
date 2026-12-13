@@ -1,13 +1,13 @@
-import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { readCssWithImports } from '../../helpers/css.js';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 
 /** The Mac light palette block of platform-mac.css. */
 const macLightPalette = (): string => {
-  const css = readFileSync(join(root, 'src/styles/platform-mac.css'), 'utf8');
+  const css = readCssWithImports(join(root, 'src/styles/platform-mac.css'));
   const start = css.indexOf('@layer fc.theme');
   return css.slice(start, css.indexOf('\n}\n', start));
 };

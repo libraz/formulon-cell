@@ -14,6 +14,7 @@ import {
   sheetTabColorChoiceLabel,
 } from '../../../src/sheet-tab-colors.js';
 import { createSpreadsheetStore, type SpreadsheetStore } from '../../../src/store/store.js';
+import { readCssWithImports } from '../../helpers/css.js';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 
@@ -338,7 +339,7 @@ describe('mount/sheet-tabs-controller', () => {
     });
 
     it('draws the Mac rename editor flush with the tab: no frame, pale green selection', () => {
-      const css = readFileSync(join(root, 'src/styles/platform-mac.css'), 'utf8');
+      const css = readCssWithImports(join(root, 'src/styles/platform-mac.css'));
       expect(css).toMatch(
         /\.fc-host\[data-fc-platform="mac"\] \.fc-host__sheetbar-rename\s*\{[\s\S]*?height: 22px;[\s\S]*?margin: 0;[\s\S]*?border: 0;[\s\S]*?border-radius: 0 0 6px 6px;/,
       );

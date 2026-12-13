@@ -1,0 +1,138 @@
+/* Mac Home cell styles gallery: 430 x 60 pt strip, two rows of swatches and a more arrow. */
+@layer fc.chrome {
+  [data-fc-platform="mac"] .fc-tb__cellstyle-gallery {
+    display: flex;
+    align-items: stretch;
+    width: 430px;
+    height: 60px;
+    flex: 0 0 430px;
+  }
+
+  [data-fc-platform="mac"] .fc-tb__cellstyle-gallery-grid {
+    display: grid;
+    grid-template-rows: repeat(2, 1fr);
+    flex: 1 1 auto;
+    min-width: 0;
+    gap: 1px;
+  }
+
+  [data-fc-platform="mac"] .fc-tb__cellstyle-gallery-chip {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    height: 29px;
+    padding: 0 4px;
+    border: 1px solid var(--fc-rule);
+    border-radius: 0;
+    font: inherit;
+    font-size: 11px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    cursor: pointer;
+  }
+
+  [data-fc-platform="mac"] .fc-tb__cellstyle-gallery-chip[aria-pressed="true"] {
+    outline: 2px solid var(--fc-accent);
+    outline-offset: -2px;
+  }
+
+  [data-fc-platform="mac"] .fc-tb__cellstyle-gallery-arrow {
+    flex: 0 0 18px;
+    width: 18px;
+    height: 58px;
+    min-width: 0;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    background:
+      linear-gradient(45deg, transparent 50%, var(--fc-fg-mute) 50%) calc(50% - 2px) 50% / 4px 4px
+      no-repeat,
+      linear-gradient(135deg, var(--fc-fg-mute) 50%, transparent 50%) calc(50% + 2px) 50% / 4px 4px
+      no-repeat;
+  }
+
+  [data-fc-platform="mac"]
+    .fc-tb__ribbon-group:not(.fc-tb__ribbon-group--condensed)
+    .fc-tb__cellstyle-gallery
+    .fc-tb__cellstyle-gallery-arrow.fc-tb__rb
+    > :is(span, svg) {
+    display: none;
+  }
+  /* A condensed ribbon drops the strip and keeps the cell-styles button as a plain row. */
+  [data-fc-platform="mac"] .fc-tb__ribbon-group--condensed .fc-tb__cellstyle-gallery {
+    display: contents;
+  }
+
+  [data-fc-platform="mac"] .fc-tb__ribbon-group--condensed .fc-tb__cellstyle-gallery-grid {
+    display: none;
+  }
+
+  [data-fc-platform="mac"] .fc-tb__ribbon-group--condensed .fc-tb__cellstyle-gallery-arrow {
+    flex: initial;
+    width: auto;
+    height: auto;
+    background: none;
+  }
+  /* The condensed row rules match direct children of the tools grid; the strip's
+     wrapper is transparent to layout, so repeat them for the button inside it. */
+  .fc-tb__ribbon
+    .fc-tb__ribbon-group--condensed.fc-tb__ribbon-group--condensed
+    .fc-tb__ribbon-tools
+    > .fc-tb__cellstyle-gallery
+    > .fc-tb__rb.fc-tb__rb {
+    grid-row: auto;
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 3px;
+    width: auto;
+    min-width: 0;
+    max-width: none;
+    height: 24px;
+    padding: 1px 4px;
+    font-size: 10.5px;
+    line-height: 1;
+    text-align: left;
+    white-space: nowrap;
+  }
+
+  .fc-tb__ribbon
+    .fc-tb__ribbon-group--condensed.fc-tb__ribbon-group--condensed
+    .fc-tb__cellstyle-gallery
+    > .fc-tb__rb
+    .fc-tb__rb-icon {
+    flex: 0 0 17px;
+    width: 17px;
+    height: 17px;
+  }
+
+  .fc-tb__ribbon
+    .fc-tb__ribbon-group--condensed.fc-tb__ribbon-group--condensed
+    .fc-tb__cellstyle-gallery
+    > .fc-tb__rb
+    > span:not(.fc-tb__rb-icon):not(.fc-tb__rb-split-chevron) {
+    display: block;
+    flex: 0 1 auto;
+    align-self: center;
+    width: auto;
+    min-width: 0;
+    max-height: none;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    -webkit-line-clamp: none;
+  }
+
+  .fc-tb__ribbon
+    .fc-tb__ribbon-group--condensed.fc-tb__ribbon-group--condensed
+    .fc-tb__cellstyle-gallery
+    > .fc-tb__rb
+    .fc-tb__rb-split-chevron {
+    position: static;
+    flex: 0 0 8px;
+    width: 8px;
+    height: 6px;
+    margin: 0 0 0 1px;
+  }
+}

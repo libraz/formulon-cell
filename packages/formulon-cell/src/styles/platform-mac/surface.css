@@ -1,0 +1,224 @@
+/* Mac chrome geometry */
+@layer fc.chrome {
+  .fc-host[data-fc-platform="mac"] .fc-host__formulabar {
+    --fc-formulabar-action-size: 26px;
+    --fc-formulabar-fx-width: 40px;
+    /* 87 pt name box plus the 5 pt gap before the action buttons. */
+    --fc-formulabar-namebox-width: 92px;
+    gap: 0;
+  }
+
+  .fc-host[data-fc-platform="mac"] .fc-host__formulabar-tag {
+    width: 87px;
+    justify-self: start;
+    background-image:
+      linear-gradient(135deg, transparent 50%, var(--fc-fg-mute) 50%),
+      linear-gradient(45deg, var(--fc-fg-mute) 50%, transparent 50%);
+    background-position:
+      calc(100% - 8px) 6px,
+      calc(100% - 8px) calc(100% - 6px);
+    background-size: 5px 3px;
+  }
+
+  .fc-host[data-fc-platform="mac"] .fc-host__formulabar-action {
+    height: 26px;
+    border-right: 0;
+  }
+
+  .fc-host[data-fc-platform="mac"] .fc-host__formulabar-fx {
+    position: relative;
+    height: 26px;
+    padding: 0 12px 0 0;
+    border-right: 0;
+    background-image:
+      linear-gradient(45deg, transparent 50%, var(--fc-fg-faint) 50%),
+      linear-gradient(135deg, var(--fc-fg-faint) 50%, transparent 50%);
+    background-position:
+      calc(100% - 9px) 50%,
+      calc(100% - 5px) 50%;
+    background-repeat: no-repeat;
+    background-size: 4px 4px;
+  }
+
+  .fc-host[data-fc-platform="mac"] .fc-host__formulabar-fx::after {
+    position: absolute;
+    top: 0;
+    right: -7px;
+    width: 3px;
+    height: 25px;
+    background: var(--fc-rule);
+    content: "";
+  }
+
+  /* The field is drawn inside transparent bands above and below, so the box meets the 24 px
+     minimum target while the drawn field keeps its height. The padding grows with the hairline
+     (0.5 px on a 2x screen) and the bands shrink by as much, so the box is 24.2 px at any. */
+  .fc-host[data-fc-platform="mac"] .fc-host__formulabar-input {
+    --fc-formulabar-input-frame: var(--fc-rule);
+    --fc-formulabar-input-band: max(0px, calc(2px - var(--fc-hairline)));
+    margin-left: 6px;
+    padding: calc(var(--fc-hairline) + 1px) calc(var(--fc-hairline) + 6px);
+    border: solid transparent;
+    border-width: var(--fc-formulabar-input-band) 0;
+    border-radius: 2px / calc(2px + var(--fc-formulabar-input-band));
+    background-clip: padding-box;
+    box-shadow: inset 0 0 0 var(--fc-hairline) var(--fc-formulabar-input-frame);
+  }
+
+  .fc-host[data-fc-platform="mac"] .fc-host__formulabar-input:focus {
+    --fc-formulabar-input-frame: var(--fc-accent);
+    border-color: transparent;
+  }
+
+  /* Editing in the bar: red cancel, green enter, a green hairline frame, and fx dimmed. */
+  .fc-host[data-fc-platform="mac"] .fc-host__formulabar-action--cancel:not(:disabled) {
+    color: var(--fc-cell-error-fg);
+  }
+
+  .fc-host[data-fc-platform="mac"] .fc-host__formulabar-action--accept:not(:disabled) {
+    color: var(--fc-accent);
+  }
+
+  .fc-host[data-fc-platform="mac"]
+    .fc-host__formulabar[data-fc-editing="1"]
+    .fc-host__formulabar-input {
+    box-shadow:
+      inset 0 0 0 var(--fc-hairline) var(--fc-formulabar-input-frame),
+      inset 0 0 0 calc(var(--fc-hairline) + 1px) var(--fc-accent);
+  }
+
+  .fc-host[data-fc-platform="mac"]
+    .fc-host__formulabar[data-fc-editing="1"]
+    .fc-host__formulabar-fx {
+    opacity: 0.4;
+    pointer-events: none;
+  }
+
+  .fc-host[data-fc-platform="mac"] .fc-host__formulabar-expand {
+    height: 21px;
+  }
+
+  .fc-host[data-fc-platform="mac"] .fc-host__sheetbar {
+    align-items: flex-start;
+  }
+
+  .fc-host[data-fc-platform="mac"] .fc-host__sheetbar-tab {
+    flex: 0 1 auto;
+    width: auto;
+    min-width: 0;
+    max-width: none;
+    height: 22px;
+    padding: 0 30px;
+    border-radius: 0 0 6px 6px;
+    border-bottom: var(--fc-hairline) solid var(--fc-rule-strong, var(--fc-rule));
+  }
+
+  /* The rename editor takes the tab's place: same box, no frame, a pale green selection. */
+  .fc-host[data-fc-platform="mac"] .fc-host__sheetbar-rename {
+    box-sizing: border-box;
+    height: 22px;
+    margin: 0;
+    padding: 0 30px;
+    border: 0;
+    border-radius: 0 0 6px 6px;
+    background: var(--fc-bg);
+    color: #000;
+    text-align: center;
+  }
+
+  .fc-host[data-fc-platform="mac"] .fc-host__sheetbar-rename::selection {
+    background: color-mix(in srgb, var(--fc-accent) 30%, white);
+    color: #000;
+  }
+
+  /* Measured: a 9 x 11 pt padlock, 8 pt clear of the name, in the idle ink. */
+  .fc-host[data-fc-platform="mac"] .fc-host__sheetbar-tab-lock {
+    width: 12px;
+    height: 12px;
+    margin-right: 6.5px;
+    vertical-align: text-bottom;
+    color: var(--fc-fg, CanvasText);
+  }
+
+  .fc-host[data-fc-platform="mac"] .fc-host__sheetbar-add {
+    flex: 0 0 36px;
+    width: 36px;
+    height: 22px;
+    margin: 0;
+    border: 0;
+    border-right: var(--fc-hairline) solid var(--fc-rule);
+    border-radius: 0;
+  }
+
+  .fc-host[data-fc-platform="mac"] .fc-host__statusbar-dot {
+    display: none;
+  }
+
+  .fc-host[data-fc-platform="mac"] .fc-host__statusbar-left {
+    padding-left: 3px;
+  }
+
+  .fc-host[data-fc-platform="mac"] .fc-host__statusbar-aggs {
+    padding: 0;
+    text-align: right;
+  }
+
+  .fc-host[data-fc-platform="mac"] .fc-host__statusbar-agg {
+    padding: 0 8px;
+  }
+
+  .fc-host[data-fc-platform="mac"] .fc-host__statusbar-views {
+    gap: 0;
+    margin-left: 3px;
+  }
+
+  .fc-host[data-fc-platform="mac"] .fc-host__statusbar-view {
+    width: 36px;
+    height: 24px;
+    border: 0;
+    border-radius: 3px;
+  }
+
+  .fc-host[data-fc-platform="mac"] .fc-host__statusbar-view--active {
+    background: #b8b8b8;
+    color: inherit;
+  }
+
+  .fc-host[data-fc-platform="mac"] .fc-host__statusbar-zoom {
+    gap: 3px;
+    margin-left: 3px;
+  }
+
+  .fc-host[data-fc-platform="mac"] .fc-host__statusbar-zoom-btn {
+    width: 14px;
+    height: 28px;
+    border: 0;
+    border-radius: 0;
+    font-size: 16px;
+  }
+
+  /* The zoom buttons draw a 14 px glyph but take a 24 px target: the extra width reaches into
+     the free space beside each glyph, so nothing drawn moves. */
+  .fc-host[data-fc-platform="mac"] .fc-host__statusbar-zoom-btn[data-fc-zoom="out"] {
+    width: 24px;
+    margin-left: -10px;
+    padding-left: 10px;
+  }
+
+  .fc-host[data-fc-platform="mac"] .fc-host__statusbar-zoom-btn[data-fc-zoom="in"] {
+    width: 24px;
+    margin-left: -2px;
+    padding-right: 6px;
+  }
+
+  .fc-host[data-fc-platform="mac"] .fc-host__statusbar-zoom-slider {
+    width: 102px;
+  }
+
+  .fc-host[data-fc-platform="mac"] .fc-host__statusbar-zoom-label {
+    min-width: 48px;
+    margin-left: -2px;
+    padding-left: 0;
+    text-align: center;
+  }
+}

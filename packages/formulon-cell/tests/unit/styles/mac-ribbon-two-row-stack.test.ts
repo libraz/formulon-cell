@@ -2,9 +2,10 @@ import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { readCssWithImports } from '../../helpers/css.js';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
-const css = readFileSync(join(root, 'src/styles/platform-mac.css'), 'utf8').replace(
+const css = readCssWithImports(join(root, 'src/styles/platform-mac.css')).replace(
   /\/\*[\s\S]*?\*\//g,
   '',
 );

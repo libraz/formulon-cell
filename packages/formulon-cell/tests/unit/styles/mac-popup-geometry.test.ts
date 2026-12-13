@@ -1,10 +1,10 @@
-import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { readCssWithImports } from '../../helpers/css.js';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
-const read = (file: string): string => readFileSync(join(root, file), 'utf8');
+const read = (file: string): string => readCssWithImports(join(root, file));
 
 /** The declaration block that follows the first occurrence of `selector`. */
 const block = (css: string, selector: string): string => {
