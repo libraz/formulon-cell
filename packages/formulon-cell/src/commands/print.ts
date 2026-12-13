@@ -1,9 +1,3 @@
-import type { PaginationPage } from '@libraz/formulon';
-import { colLetter, formatA1Cell, parseAddrKey } from '../engine/address.js';
-import { effectiveCellFormat } from '../engine/cell-format-projection.js';
-import { numFmtToFormatCode } from '../engine/format-writeback.js';
-import { readPageSetupFromEngine } from '../engine/print-sync.js';
-import type { CellValue } from '../engine/types.js';
 // Print / PDF export.
 //
 // `buildPrintDocument` renders the current sheet as an HTML table with inline
@@ -17,6 +11,13 @@ import type { CellValue } from '../engine/types.js';
 // `iframe.contentWindow.print()`, then removes the iframe once focus
 // returns to the host window. We never spawn third-party PDF libs — the
 // browser's print pipeline is the entire export path.
+
+import type { PaginationPage } from '@libraz/formulon';
+import { colLetter, formatA1Cell, parseAddrKey } from '../engine/address.js';
+import { effectiveCellFormat } from '../engine/cell-format-projection.js';
+import { numFmtToFormatCode } from '../engine/format-writeback.js';
+import { readPageSetupFromEngine } from '../engine/print-sync.js';
+import type { CellValue } from '../engine/types.js';
 import type { WorkbookHandle } from '../engine/workbook-handle.js';
 import { isMacHost } from '../extensions/ui-options.js';
 import { defaultStrings, type Strings } from '../i18n/strings.js';
