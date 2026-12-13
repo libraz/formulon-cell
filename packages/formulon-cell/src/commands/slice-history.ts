@@ -265,14 +265,9 @@ export function recordLayoutChange(
   });
 }
 
-const cloneConditionalRule = (rule: ConditionalRule): ConditionalRule => {
-  const out = { ...rule, range: { ...rule.range } } as ConditionalRule;
-  if ('apply' in out) out.apply = { ...out.apply };
-  if ('stops' in out) {
-    out.stops = [...out.stops] as [string, string] | [string, string, string];
-  }
-  return out;
-};
+/** Rules are plain data nested several levels deep (thresholds, endpoints,
+ *  custom icons, applied borders), so a snapshot must not share any of it. */
+const cloneConditionalRule = (rule: ConditionalRule): ConditionalRule => structuredClone(rule);
 
 export function captureConditionalRulesSnapshot(state: State): ConditionalRule[] {
   return state.conditional.rules.map(cloneConditionalRule);

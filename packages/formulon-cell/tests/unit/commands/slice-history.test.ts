@@ -304,3 +304,104 @@ describe('recordFormatChange / recordLayoutChange', () => {
     expect(stackSizeAfter).toBe(stackSizeBefore - 1);
   });
 });
+
+describe('conditional rule snapshots own every nested value', () => {
+  let store: SpreadsheetStore;
+  let h: History;
+  const range = { sheet: 0, r0: 0, c0: 0, r1: 4, c1: 0 };
+
+  beforeEach(() => {
+    store = createSpreadsheetStore();
+    h = new History();
+  });
+
+  /** Records an in-place edit of the live rule, undoes it, and returns the rules before and after. */
+  const editInPlaceThenUndo = (rule: ConditionalRule, edit: (live: ConditionalRule) => void) => {
+    mutators.addConditionalRule(store, rule);
+    const before = structuredClone(store.getState().conditional.rules);
+    recordConditionalRulesChange(h, store, () => {
+      const live = store.getState().conditional.rules[0];
+      if (!live) throw new Error('rule missing');
+      edit(live);
+      store.setState((s) => ({ ...s, conditional: { rules: [...s.conditional.rules] } }));
+    });
+    h.undo();
+    return { before, after: store.getState().conditional.rules };
+  };
+
+  it('restores colour-scale thresholds', () => {
+    const { before, after } = editInPlaceThenUndo(
+      {
+        kind: 'color-scale',
+        range,
+        stops: ['#f8696b', '#63be7b'],
+        thresholds: [{ kind: 'min' }, { kind: 'number', value: 10 }],
+      },
+      (live) => {
+        if (live.kind === 'color-scale' && live.thresholds?.[1]?.kind === 'number') {
+          live.thresholds[1].value = 99;
+        }
+      },
+    );
+    expect(after).toEqual(before);
+  });
+
+  it('restores data-bar endpoints', () => {
+    const { before, after } = editInPlaceThenUndo(
+      {
+        kind: 'data-bar',
+        range,
+        color: '#638ec6',
+        min: { kind: 'number', value: 1 },
+        max: { kind: 'percent', value: 90 },
+      },
+      (live) => {
+        if (live.kind !== 'data-bar') return;
+        if (live.min?.kind === 'number') live.min.value = 99;
+        if (live.max?.kind === 'percent') live.max.value = 50;
+      },
+    );
+    expect(after).toEqual(before);
+  });
+
+  it('restores icon-set thresholds, floor and custom icons', () => {
+    const { before, after } = editInPlaceThenUndo(
+      {
+        kind: 'icon-set',
+        range,
+        icons: 'arrows3',
+        floor: { kind: 'number', value: 0 },
+        thresholds: [
+          { kind: 'percent', value: 33 },
+          { kind: 'percent', value: 67 },
+        ],
+        customIcons: [{ set: 'flags3', slot: 0 }, null, { set: 'flags3', slot: 2 }],
+      },
+      (live) => {
+        if (live.kind !== 'icon-set') return;
+        if (live.floor?.kind === 'number') live.floor.value = 99;
+        if (live.thresholds?.[0]?.kind === 'percent') live.thresholds[0].value = 99;
+        const icon = live.customIcons?.[0];
+        if (icon) icon.slot = 1;
+      },
+    );
+    expect(after).toEqual(before);
+  });
+
+  it('restores nested parts of the applied format', () => {
+    const { before, after } = editInPlaceThenUndo(
+      {
+        kind: 'cell-value',
+        range,
+        op: '>',
+        a: 5,
+        apply: { borders: { top: { style: 'thin' } } },
+      },
+      (live) => {
+        const top = live.kind === 'cell-value' ? live.apply.borders?.top : undefined;
+        if (typeof top === 'object') top.style = 'thick';
+      },
+    );
+    expect(after).toEqual(before);
+  });
+});
