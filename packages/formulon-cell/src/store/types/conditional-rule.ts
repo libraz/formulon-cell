@@ -198,3 +198,8 @@ export type ConditionalRule = ConditionalRulePriorityOptions &
         apply: Partial<CellFormat>;
       }
   );
+
+/** A copy of `rule` that shares nothing with it; rules are plain JSON data nested several levels
+ *  deep (thresholds, endpoints, custom icons, the applied format's borders and gradient). */
+export const cloneConditionalRule = (rule: ConditionalRule): ConditionalRule =>
+  structuredClone(rule);

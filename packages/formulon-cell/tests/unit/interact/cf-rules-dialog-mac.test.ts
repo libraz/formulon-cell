@@ -3,7 +3,11 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { WorkbookHandle } from '../../../src/engine/workbook-handle.js';
 import { ja } from '../../../src/i18n/strings.js';
 import { attachCfRulesDialog } from '../../../src/interact/cf-rules-dialog.js';
-import { createSpreadsheetStore, mutators } from '../../../src/store/store.js';
+import {
+  type ConditionalRule,
+  createSpreadsheetStore,
+  mutators,
+} from '../../../src/store/store.js';
 
 type Rule = ReturnType<WorkbookHandle['getConditionalFormats']>[number];
 
@@ -264,4 +268,135 @@ describe('attachCfRulesDialog on the Mac profile', () => {
       handle.detach();
     });
   });
+});
+
+describe('a duplicated session rule shares nothing with its source', () => {
+  const range = { sheet: 0, r0: 0, c0: 0, r1: 4, c1: 0 };
+  let host: HTMLElement;
+
+  beforeEach(() => {
+    host = document.createElement('div');
+    host.dataset.fcPlatform = 'mac';
+    document.body.appendChild(host);
+  });
+
+  afterEach(() => {
+    while (document.body.firstChild) document.body.removeChild(document.body.firstChild);
+  });
+
+  const cases: [string, ConditionalRule, (copy: ConditionalRule) => void][] = [
+    [
+      'colour-scale thresholds',
+      {
+        kind: 'color-scale',
+        range,
+        stops: ['#f8696b', '#63be7b'],
+        thresholds: [{ kind: 'min' }, { kind: 'number', value: 10 }],
+      },
+      (copy) => {
+        if (copy.kind === 'color-scale' && copy.thresholds?.[1]?.kind === 'number') {
+          copy.thresholds[1].value = 99;
+        }
+      },
+    ],
+    [
+      'data-bar endpoints',
+      {
+        kind: 'data-bar',
+        range,
+        color: '#638ec6',
+        min: { kind: 'number', value: 1 },
+        max: { kind: 'number', value: 9 },
+      },
+      (copy) => {
+        if (copy.kind !== 'data-bar') return;
+        if (copy.min?.kind === 'number') copy.min.value = 0;
+        if (copy.max?.kind === 'number') copy.max.value = 100;
+      },
+    ],
+    [
+      'icon-set floor',
+      { kind: 'icon-set', range, icons: 'arrows3', floor: { kind: 'number', value: 5 } },
+      (copy) => {
+        if (copy.kind === 'icon-set' && copy.floor?.kind === 'number') copy.floor.value = 50;
+      },
+    ],
+    [
+      'icon-set custom icons',
+      {
+        kind: 'icon-set',
+        range,
+        icons: 'arrows3',
+        customIcons: [{ set: 'flags3', slot: 0 }, null, { set: 'stars3', slot: 2 }],
+      },
+      (copy) => {
+        if (copy.kind !== 'icon-set' || !copy.customIcons) return;
+        const first = copy.customIcons[0];
+        if (first) first.slot = 1;
+        copy.customIcons[1] = { set: 'traffic3', slot: 1 };
+      },
+    ],
+    [
+      'applied borders',
+      {
+        kind: 'blanks',
+        range,
+        apply: { borders: { top: { style: 'thin', color: '#000000' } } },
+      },
+      (copy) => {
+        const top = copy.kind === 'blanks' ? copy.apply.borders?.top : undefined;
+        if (typeof top === 'object') top.color = '#ff0000';
+      },
+    ],
+    [
+      'applied gradient fill',
+      {
+        kind: 'blanks',
+        range,
+        apply: {
+          fillGradient: {
+            type: 'linear',
+            degree: 90,
+            left: 0,
+            right: 0,
+            top: 0,
+            bottom: 0,
+            stops: [
+              { position: 0, color: '#ffffff' },
+              { position: 1, color: '#000000' },
+            ],
+          },
+        },
+      },
+      (copy) => {
+        const stop = copy.kind === 'blanks' ? copy.apply.fillGradient?.stops[0] : undefined;
+        if (stop) stop.color = '#123456';
+      },
+    ],
+  ];
+
+  it.each(cases)(
+    'leaves the source %s untouched when the copy is edited and the dialog cancelled',
+    (_name, rule, edit) => {
+      const store = createSpreadsheetStore();
+      mutators.addConditionalRule(store, rule);
+      const before = structuredClone(store.getState().conditional.rules);
+      const handle = attachCfRulesDialog({
+        host,
+        getWb: () => null,
+        getActiveSheet: () => 0,
+        store,
+        strings: ja,
+      });
+      handle.open();
+      q<HTMLTableRowElement>('.fc-cfrulesdlg__table tbody tr').click();
+      q<HTMLButtonElement>('.fc-cfrulesdlg__duplicate').click();
+      const copy = store.getState().conditional.rules[1];
+      if (!copy) throw new Error('duplicate missing');
+      edit(copy);
+      q<HTMLButtonElement>('.fc-cfrulesdlg__footer > button:not(.fc-fmtdlg__btn--primary)').click();
+      expect(store.getState().conditional.rules).toEqual(before);
+      handle.detach();
+    },
+  );
 });

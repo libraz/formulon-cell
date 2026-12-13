@@ -10,6 +10,7 @@ import { isMacHost } from '../extensions/ui-options.js';
 import { defaultStrings, type Strings } from '../i18n/strings.js';
 import { rangesIntersect } from '../store/selection-geometry.js';
 import { type ConditionalRule, mutators, type SpreadsheetStore } from '../store/store.js';
+import { cloneConditionalRule } from '../store/types/conditional-rule.js';
 import { createDialogSelect } from '../toolbar/dialogs/form-controls.js';
 import { projectDisabledState } from '../toolbar/menu-a11y.js';
 import {
@@ -148,18 +149,6 @@ const sessionRuleTypeLabel = (rule: ConditionalRule, t: Strings['cfRulesDialog']
 type SqrefArea = { firstRow: number; firstCol: number; lastRow: number; lastCol: number };
 
 const EMPTY: Range = { sheet: 0, r0: 0, c0: 0, r1: 0, c1: 0 };
-
-const cloneSessionRule = (rule: ConditionalRule): ConditionalRule => {
-  const out = { ...rule, range: { ...rule.range } } as ConditionalRule;
-  if ('apply' in out) out.apply = { ...out.apply };
-  if ('stops' in out) {
-    out.stops = [...out.stops] as [string, string] | [string, string, string];
-  }
-  if ('thresholds' in out && out.thresholds) {
-    out.thresholds = out.thresholds.map((point) => ({ ...point })) as typeof out.thresholds;
-  }
-  return out;
-};
 
 type ManagedRule =
   | {
@@ -577,7 +566,7 @@ export function attachCfRulesDialog(deps: CfRulesDialogDeps): CfRulesDialogHandl
           const copies = managedRule.copies.flatMap((index) => {
             const source = state.conditional.rules[index];
             if (!source) return [];
-            const { engineId: _engineId, ...rest } = cloneSessionRule(source);
+            const { engineId: _engineId, ...rest } = cloneConditionalRule(source);
             return [rest as ConditionalRule];
           });
           return { ...state, conditional: { rules: [...state.conditional.rules, ...copies] } };
@@ -589,7 +578,7 @@ export function attachCfRulesDialog(deps: CfRulesDialogDeps): CfRulesDialogHandl
           const nextRules = [...state.conditional.rules];
           const source = nextRules[managedRule.index];
           if (!source) return state;
-          nextRules.splice(managedRule.index + 1, 0, cloneSessionRule(source));
+          nextRules.splice(managedRule.index + 1, 0, cloneConditionalRule(source));
           return { ...state, conditional: { rules: nextRules } };
         });
       });
