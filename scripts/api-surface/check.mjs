@@ -5,14 +5,14 @@
  * per entry point, names that must be exported (as a value or as a type) and
  * names that must not be, the allowed `./i18n/*` files, and for the root entry
  * the ceiling on runtime values plus the rule that every exported type is
- * reachable from some exported value's signature (no orphan types).
+ * reachable from some exported value's signature (no orphan types). Across
+ * entries, no public return type or required readonly field may include
+ * `undefined`: the surface reads absence as `null`.
  *
  * After the checks it typechecks scripts/api-surface/augmentation against the built root d.ts, so a
  * Sheet/Workbook member that the declaration build dropped fails the gate.
  *
- * Usage: node scripts/api-surface/check.mjs [--absence]
- *   --absence  also reports public return types and required readonly fields
- *              that include `undefined` (the surface uses `null` for absence).
+ * Usage: node scripts/api-surface/check.mjs
  * `yarn check:api` builds the libraries and runs it. Exit code 1 when any violation is found.
  */
 import { spawnSync } from 'node:child_process';
@@ -27,7 +27,6 @@ const ts = require('typescript');
 const manifest = JSON.parse(
   fs.readFileSync(path.join(root, 'scripts/api-surface/manifest.json'), 'utf8'),
 );
-const checkAbsence = process.argv.includes('--absence');
 
 const packages = [
   'packages/formulon-cell',
@@ -247,7 +246,7 @@ for (const [entry, spec] of Object.entries(manifest.entries)) {
           `${entry}: orphan type ${s.getName()} (no exported value's signature reaches it)`,
         );
   }
-  if (checkAbsence) for (const s of syms) scanAbsence(s, `${entry}#${s.getName()}`);
+  for (const s of syms) scanAbsence(s, `${entry}#${s.getName()}`);
 }
 /**
  * Configuration is data. A function anywhere under `SpreadsheetOptions` is either an event
@@ -303,7 +302,7 @@ const optionFunctions = (rootFile) => {
 for (const f of i18nFiles)
   if (!manifest.i18nLocales.includes(f))
     violations.push(`@libraz/formulon-cell/i18n/*: unexpected entry ${f}`);
-if (checkAbsence) for (const a of absence) violations.push(`absence: ${a} can return undefined`);
+for (const a of absence) violations.push(`absence: ${a} can return undefined`);
 
 // The Sheet/Workbook augmentations must survive into the built root declaration. `AUGMENTATION_DIST`
 // points the root entry at another dist directory (used to prove the check red and green).
