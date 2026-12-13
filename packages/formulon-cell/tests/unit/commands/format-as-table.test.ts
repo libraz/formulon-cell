@@ -21,7 +21,6 @@ import {
   listCustomPivotTableStyles,
   listCustomTableStyles,
   listTableOverlays,
-  removeTable,
   sessionTableOverlays,
   type TableOverlay,
   tableColumns,
@@ -30,7 +29,6 @@ import {
   tableOverlayById,
   tableStyleGallerySections,
   updateTableOverlay,
-  upsertTable,
 } from '../../../src/commands/format-as-table.js';
 import { History } from '../../../src/commands/history.js';
 import { setProtectedSheet } from '../../../src/commands/protection.js';
@@ -185,38 +183,6 @@ describe('tableForCell', () => {
   it('returns the first overlay in registration order on overlap', () => {
     const overlap: TableOverlay = { ...t1, id: 'tbl-overlap' };
     expect(tableForCell([t1, overlap], 0, 1, 1)?.id).toBe('tbl1');
-  });
-});
-
-describe('upsertTable / removeTable', () => {
-  const a: TableOverlay = {
-    id: 'a',
-    source: 'session',
-    range: range(0, 0, 1, 1),
-    style: 'light',
-    showHeader: true,
-    showTotal: false,
-    banded: true,
-  };
-
-  it('upsert adds a fresh overlay', () => {
-    expect(upsertTable([], a)).toEqual([a]);
-  });
-
-  it('upsert replaces an existing overlay with the same id', () => {
-    const updated = { ...a, banded: false };
-    const next = upsertTable([a], updated);
-    expect(next).toHaveLength(1);
-    expect(next[0]?.banded).toBe(false);
-  });
-
-  it('removeTable returns the same reference when id does not match (cheap signal)', () => {
-    const arr = [a];
-    expect(removeTable(arr, 'missing')).toBe(arr);
-  });
-
-  it('removeTable strips the matching id', () => {
-    expect(removeTable([a], 'a')).toEqual([]);
   });
 });
 

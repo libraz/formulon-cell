@@ -589,18 +589,3 @@ export function totalsCellAt(
   if (table?.source !== 'engine' || !isTotalRow(table, row, col)) return null;
   return { table, column: col - table.range.c0 };
 }
-
-/** Add or replace a table overlay (matched by id). Returns a new array. */
-export function upsertTable(tables: readonly TableOverlay[], next: TableOverlay): TableOverlay[] {
-  const filtered = tables.filter((t) => t.id !== next.id);
-  filtered.push(next);
-  return filtered;
-}
-
-/** Remove a table overlay by id. Returns the same array reference when no
- *  match is found, so callers can short-circuit re-renders. */
-export function removeTable(tables: readonly TableOverlay[], id: string): readonly TableOverlay[] {
-  const filtered = tables.filter((t) => t.id !== id);
-  if (filtered.length === tables.length) return tables;
-  return filtered;
-}
