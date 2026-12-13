@@ -95,6 +95,7 @@ export type * from './sheet-format.js';
 export type * from './sheet-structure.js';
 export type * from './table.js';
 export type * from './workbook-calc.js';
+export type * from './workbook-host-functions.js';
 export type * from './workbook-people.js';
 
 /** File container a workbook saves to. */
