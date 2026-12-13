@@ -37,6 +37,7 @@ import type { DeepPartial, Strings } from '../../i18n/strings.js';
 import type { BorderDrawHandle } from '../../interact/border-draw.js';
 import type { ClipboardHandle } from '../../interact/clipboard.js';
 import { focusSheet } from '../../interact/dialog-focus.js';
+import { releaseObjectSelection } from '../../interact/drawing-frame.js';
 import type { FormatPainterHandle } from '../../interact/format-painter.js';
 import { scrollActiveIntoView, type ViewportOptions } from '../../interact/navigation-policy.js';
 import { shareSpreadsheetInternals, spreadsheetInternals } from '../../mount/internals.js';
@@ -831,6 +832,7 @@ const createSelection = (
       const range = resolve(ref);
       activate(s, range.sheet);
       const store = s.legacy.store;
+      releaseObjectSelection(store);
       mutators.setActive(store, { sheet: range.sheet, row: range.r0, col: range.c0 });
       if (range.r1 !== range.r0 || range.c1 !== range.c0) {
         mutators.extendRangeTo(store, { sheet: range.sheet, row: range.r1, col: range.c1 });
@@ -840,6 +842,7 @@ const createSelection = (
       const s = state();
       const range = resolve(ref);
       const sheet = s.legacy.store.getState().data.sheetIndex;
+      releaseObjectSelection(s.legacy.store);
       mutators.extendRangeTo(s.legacy.store, { sheet, row: range.r1, col: range.c1 });
     },
     on: (_name, listener) => emitter.on('change', listener),
@@ -1245,6 +1248,7 @@ export async function mount(
       scrollTo(ref) {
         const target = currentLegacy();
         const addr = addrOf(ref);
+        releaseObjectSelection(target.store);
         mutators.setActive(target.store, addr);
         scrollActiveIntoView(target.store, addr);
       },

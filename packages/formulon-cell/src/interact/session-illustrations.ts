@@ -715,9 +715,9 @@ export function attachSessionIllustrations(deps: {
       (item) => item.sheet === state.data.sheetIndex,
     );
     if (selectedId !== null && !items.some((item) => item.id === selectedId)) selectedId = null;
-    // A paste selects the object it adds; selecting another object leaves this one.
-    const wanted = state.ui.selectedObject?.id;
-    const changed = wanted !== undefined && wanted !== selectedId;
+    // A paste selects the object it adds; selecting another object or the cells leaves this one.
+    const wanted = state.ui.selectedObject?.id ?? null;
+    const changed = wanted !== selectedId;
     const adopted = changed && items.some((item) => item.id === wanted) ? wanted : null;
     // Another object took the selection, and the focus with it.
     const left = changed && adopted === null && selectedId !== null;

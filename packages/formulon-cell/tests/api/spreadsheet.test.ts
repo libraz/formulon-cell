@@ -9,7 +9,7 @@
  *   theme    ∈ { paper, ink, contrast }
  *   locale   ∈ { en, ja }
  */
-import { PageOrientation, PaperSize, StatusCode, ValueKind } from '@libraz/formulon';
+import { ChartPlotType, PageOrientation, PaperSize, StatusCode, ValueKind } from '@libraz/formulon';
 import {
   fixedFormPolicy,
   mount,
@@ -634,5 +634,69 @@ describe('spreadsheet: facade write while mounted', () => {
     s.setNumber('B2', 3);
     sheet.history.undo();
     expect(s.getTypedValue('B2').kind).toBe(ValueKind.Blank);
+  });
+});
+
+describe('spreadsheet: the cell selection leaves a selected object', () => {
+  const SELECTED_FRAME = '.fc-chart--selected, .fc-illustration--selected';
+
+  const mountWithObjects = async () => {
+    const host = makeHost();
+    const sheet = await mount(host, { locale: 'en' });
+    live.push(sheet);
+    const s = sheet.workbook.sheet(0);
+    s.setValues('A1', [
+      ['Region', 'Amount'],
+      ['East', 10],
+      ['West', 20],
+    ]);
+    s.addChart({ type: ChartPlotType.Bar, range: 'B1:B3' });
+    s.addShape({ text: 'x', anchor: { fromRow: 8, fromCol: 4, toRow: 10, toCol: 6 } });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    return { host, sheet, store: spreadsheetInternals(sheet).store };
+  };
+
+  const objectPanel = (host: HTMLElement, selector: string): HTMLElement => {
+    const panel = host.querySelector<HTMLElement>(selector);
+    if (!panel) throw new Error(`No ${selector}.`);
+    return panel;
+  };
+
+  const ENTRIES: ReadonlyArray<readonly [string, (sheet: SpreadsheetInstance) => void]> = [
+    ['selection.set', (sheet) => sheet.selection.set('A1:B3')],
+    ['selection.extend', (sheet) => sheet.selection.extend('B3')],
+    ['viewport.scrollTo', (sheet) => sheet.viewport.scrollTo('A1')],
+  ];
+
+  it.each(ENTRIES)(
+    '%s releases a selected chart or shape, which can be selected again',
+    async (_, select) => {
+      for (const [selector, idKey] of [
+        ['.fc-chart', 'chartId'],
+        ['.fc-illustration', 'illustrationId'],
+      ] as const) {
+        const { host, sheet, store } = await mountWithObjects();
+        objectPanel(host, selector).focus();
+        expect(store.getState().ui.selectedObject).not.toBeNull();
+        expect(host.querySelector(SELECTED_FRAME)).not.toBeNull();
+
+        select(sheet);
+        expect(store.getState().ui.selectedObject).toBeNull();
+        expect(host.querySelector(SELECTED_FRAME)).toBeNull();
+
+        const panel = objectPanel(host, selector);
+        panel.focus();
+        expect(store.getState().ui.selectedObject?.id).toBe(panel.dataset[idKey]);
+        expect(host.querySelector(SELECTED_FRAME)).toBe(objectPanel(host, selector));
+      }
+    },
+  );
+
+  it('offers Quick Analysis for a range set while a chart was selected', async () => {
+    const { host, sheet } = await mountWithObjects();
+    objectPanel(host, '.fc-chart').focus();
+    expect(host.querySelector('.fc-quick__button:not([hidden])')).toBeNull();
+    sheet.selection.set('A1:B3');
+    expect(host.querySelector('.fc-quick__button:not([hidden])')).not.toBeNull();
   });
 });

@@ -456,12 +456,12 @@ export function attachSessionCharts(deps: {
   };
 
   /** Take up a chart another part of the sheet selected, and leave the chart
-   *  when another object is selected; returns the id taken up. */
+   *  when another object or the cells take the selection; returns the id taken up. */
   const adoptSelection = (state: State, charts: readonly SessionChart[]): string | null => {
-    const wanted = state.ui.selectedObject?.id;
-    if (wanted === undefined || wanted === selectedId) return null;
+    const wanted = state.ui.selectedObject?.id ?? null;
+    if (wanted === selectedId) return null;
     selectedPart = null;
-    if (!charts.some((chart) => chart.id === wanted)) {
+    if (wanted === null || !charts.some((chart) => chart.id === wanted)) {
       selectedId = null;
       return null;
     }

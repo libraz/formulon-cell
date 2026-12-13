@@ -344,6 +344,14 @@ export const createObjectSelectionPublisher = (
   };
 };
 
+/**
+ * Leave the selected chart or picture for the cell selection, as a press on the
+ * sheet does. The overlay that published it follows the store and drops its frame.
+ */
+export const releaseObjectSelection = (store: SpreadsheetStore): void => {
+  if (store.getState().ui.selectedObject !== null) mutators.setSelectedObject(store, null);
+};
+
 const sameHighlights = (
   a: readonly ChartSourceHighlight[],
   b: readonly ChartSourceHighlight[],
