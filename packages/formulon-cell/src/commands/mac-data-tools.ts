@@ -1,13 +1,9 @@
-import { colLetter, formatA1Cell, MAX_COL, MAX_ROW, quoteSheetName } from '../engine/address.js';
-import { parseRangeRef } from '../engine/range-resolver.js';
-import type { Addr, CellValue, Range } from '../engine/types.js';
-import { formatBoolean } from '../engine/value.js';
-import { type CellSnapshot, WorkbookHandle } from '../engine/workbook-handle.js';
-import type { Strings } from '../i18n/strings.js';
+import { colLetter, MAX_COL, MAX_ROW } from '../engine/address.js';
+import type { Addr, Range } from '../engine/types.js';
+import type { WorkbookHandle } from '../engine/workbook-handle.js';
 import type { SpreadsheetInstance } from '../mount/types.js';
-import { sameAddr } from '../store/direct-format.js';
 import { outlineSummaryFor } from '../store/outline-summary.js';
-import { rangeArea, rangesIntersect, sameRange } from '../store/selection-geometry.js';
+import { rangesIntersect, sameRange } from '../store/selection-geometry.js';
 import { getPageSetup, mutators, type SpreadsheetStore } from '../store/store.js';
 import {
   type AuthorizedIntentFactory,
@@ -16,111 +12,44 @@ import {
 } from './authorized-write.js';
 import { blockDataTableShift } from './data-table-guard.js';
 import { rowShiftBand } from './interaction-effects.js';
+import {
+  MAC_DATA_FUNCTIONS,
+  type MacDataFunction,
+  parseMacRange,
+  subtotalLabel,
+} from './mac-data-request.js';
+import { failure, type MacDataResult, success, thrownReason } from './mac-data-result.js';
 import { groupRows, ungroupRows } from './outline.js';
-import { localizedDecisionReason, type RefusalLike } from './permission-reasons.js';
 import { isSheetProtected } from './protection.js';
-import { sameSavedWorkbook } from './saved-workbook-proof.js';
 import { recordFormatChange, recordPageSetupChange } from './slice-history.js';
 import { deleteRows, insertRows } from './structure.js';
+
+export type { ConsolidateRequest, ConsolidateSolution } from './mac-consolidate.js';
+export {
+  commitMacConsolidate,
+  MAX_CONSOLIDATE_CELLS,
+  planMacConsolidate,
+} from './mac-consolidate.js';
+export type { MacDataFunction, ParsedMacRange } from './mac-data-request.js';
+export { formatMacCellAddress, formatMacRangeAddress, parseMacRange } from './mac-data-request.js';
+export type { MacDataError, MacDataErrorCode, MacDataResult } from './mac-data-result.js';
+export { describeMacDataError } from './mac-data-result.js';
+export type { GoalSeekRequest, GoalSeekSolution } from './mac-goal-seek.js';
+export {
+  cellPatchFromSnapshot,
+  cellSnapshot,
+  commitMacGoalSeek,
+  MAX_GOAL_SEEK_ITERATIONS,
+  sameSnapshot,
+  solveMacGoalSeek,
+} from './mac-goal-seek.js';
 
 /** Data commands exposed by the Mac ribbon. The limits are
  * deliberately finite because these commands materialize every output cell
  * before committing it. */
-export const MAX_CONSOLIDATE_CELLS = 100_000;
 export const MAX_SUBTOTAL_ROWS = 100_000;
 export const MAX_SUBTOTAL_OUTPUT_CELLS = 100_000;
 export const MAX_SUBTOTAL_GROUPS = 1_000;
-export const MAX_GOAL_SEEK_ITERATIONS = 100;
-/** Desktop default Maximum Change: Goal Seek stops once |formula - target| is below it. */
-const GOAL_SEEK_MAX_CHANGE = 0.001;
-/** First trial offset, as a fraction of |x0| (1 when x0 is 0). When neither
- * side helps, the search walks down from x0 by this step doubled, up to 2^25. */
-const GOAL_SEEK_PROBE = 0.01;
-const GOAL_SEEK_PROBE_DOUBLINGS = 25;
-/** Secant steps are capped at this fraction of the scale, doubling per step. */
-const GOAL_SEEK_STEP_LIMIT = 0.1;
-/** Measured on desktop: a search that never improves ends at the step limit
- * 0.1 * 2^48, i.e. after 49 steps past the first trial. */
-const GOAL_SEEK_SEARCH_STEPS = 49;
-
-export type MacDataFunction = 'sum' | 'average' | 'count' | 'min' | 'max';
-
-const MAC_DATA_FUNCTIONS: ReadonlySet<MacDataFunction> = new Set([
-  'sum',
-  'average',
-  'count',
-  'min',
-  'max',
-]);
-
-/** Keys of the localized `macData.errors` table. */
-export type MacDataErrorCode = keyof Strings['mac']['data']['errors'];
-
-export interface MacDataError {
-  readonly status: 'rejected' | 'invalid' | 'unsupported' | 'stale' | 'nonconverged';
-  readonly code: MacDataErrorCode;
-  /** Detail supplied by the host policy, command pipeline, or a thrown error.
-   *  Absent when the code alone describes the failure. */
-  readonly reason?: string;
-  /** The refusal that decided the failure; its built-in reason is localized
-   *  by `describeMacDataError`, host text is shown as is. */
-  readonly refusal?: RefusalLike;
-}
-
-/** Localized text for a failure: the refusal's reason, the detail supplied by
- *  the host or a thrown error, otherwise the table entry for its code. */
-export const describeMacDataError = (strings: Strings, error: MacDataError): string =>
-  error.refusal
-    ? localizedDecisionReason(error.refusal, strings)
-    : (error.reason ?? strings.mac.data.errors[error.code]);
-
-export type MacDataResult<T> =
-  | { readonly ok: true; readonly value: T }
-  | { readonly ok: false; readonly error: MacDataError };
-
-export interface GoalSeekRequest {
-  readonly formulaCell: Addr;
-  readonly targetValue: number;
-  readonly changingCell: Addr;
-  readonly tolerance?: number;
-  readonly maxIterations?: number;
-}
-
-export interface GoalSeekSolution {
-  readonly changingValue: number;
-  readonly formulaValue: number;
-  readonly iterations: number;
-  /** False when the iteration stopped without reaching the target; the last
-   *  iterate is still the value the desktop app leaves in the cell. */
-  readonly converged: boolean;
-}
-
-interface GoalSeekProof {
-  readonly sourceBytes: Uint8Array;
-  readonly formulaCell: Addr;
-  readonly changingCell: Addr;
-  readonly targetValue: number;
-  readonly tolerance: number | undefined;
-  readonly maxIterations: number | undefined;
-  readonly solution: GoalSeekSolution;
-}
-
-const goalSeekProofs = new WeakMap<GoalSeekSolution, GoalSeekProof>();
-
-export interface ConsolidateRequest {
-  readonly sources: readonly string[];
-  readonly destination: string;
-  readonly function: MacDataFunction;
-  /** Match columns across sources by the labels in each source's top row. */
-  readonly topRow?: boolean;
-  /** Match rows across sources by the labels in each source's left column. */
-  readonly leftColumn?: boolean;
-}
-
-export interface ConsolidateSolution {
-  readonly destination: Range;
-  readonly values: readonly CellValue[];
-}
 
 export interface SubtotalRequest {
   readonly range: string;
@@ -144,123 +73,6 @@ export interface SubtotalSolution {
     readonly label: string;
   }[];
 }
-
-export interface ParsedMacRange {
-  readonly range: Range;
-  readonly explicitSheet: boolean;
-}
-
-const failure = (
-  status: MacDataError['status'],
-  code: MacDataErrorCode,
-  detail?: string | RefusalLike,
-): MacDataResult<never> => {
-  if (detail === undefined) return { ok: false, error: { status, code } };
-  if (typeof detail === 'string') return { ok: false, error: { status, code, reason: detail } };
-  return {
-    ok: false,
-    error: {
-      status,
-      code,
-      ...(detail.reason === undefined ? {} : { reason: detail.reason }),
-      refusal: detail,
-    },
-  };
-};
-
-/** The message of a thrown value, when it carries one. */
-const thrownReason = (error: unknown): string | undefined =>
-  error instanceof Error && error.message ? error.message : undefined;
-
-const success = <T>(value: T): MacDataResult<T> => ({ ok: true, value });
-
-const isFiniteNumber = (value: CellValue): value is { kind: 'number'; value: number } =>
-  value.kind === 'number' && Number.isFinite(value.value);
-
-const sameCellValue = (a: CellValue, b: CellValue): boolean => {
-  if (a.kind !== b.kind) return false;
-  switch (a.kind) {
-    case 'blank':
-      return true;
-    case 'number':
-      return b.kind === 'number' && Object.is(a.value, b.value);
-    case 'bool':
-      return b.kind === 'bool' && a.value === b.value;
-    case 'text':
-      return b.kind === 'text' && a.value === b.value;
-    case 'error':
-      return b.kind === 'error' && a.code === b.code && a.text === b.text;
-  }
-};
-
-const sameSnapshot = (a: CellSnapshot, b: CellSnapshot): boolean =>
-  sameAddr(a.addr, b.addr) && a.formula === b.formula && sameCellValue(a.value, b.value);
-
-/** Resolve a user range against the active sheet. `parseRangeRef` intentionally
- * remains the one grammar for A1 references, including quoted sheet names. */
-export function parseMacRange(
-  wb: WorkbookHandle,
-  raw: string,
-  fallbackSheet: number,
-): ParsedMacRange | null {
-  const parsed = parseRangeRef(raw);
-  if (!parsed) return null;
-  let sheet = fallbackSheet;
-  if (parsed.sheetName !== null) {
-    sheet = wb.sheetIndexByName(parsed.sheetName) ?? -1;
-    if (sheet < 0) return null;
-  }
-  return {
-    explicitSheet: parsed.sheetName !== null,
-    range: {
-      sheet,
-      r0: parsed.r0,
-      c0: parsed.c0,
-      r1: parsed.r1,
-      c1: parsed.c1,
-    },
-  };
-}
-
-const cellAddresses = (range: Range): Addr[] => {
-  const out: Addr[] = [];
-  for (let row = range.r0; row <= range.r1; row += 1) {
-    for (let col = range.c0; col <= range.c1; col += 1) {
-      out.push({ sheet: range.sheet, row, col });
-    }
-  }
-  return out;
-};
-
-const cellSnapshot = (wb: WorkbookHandle, addr: Addr): CellSnapshot => ({
-  addr,
-  value: wb.getValue(addr),
-  formula: wb.cellFormula(addr),
-});
-
-const cellPatchFromSnapshot = (snapshot: CellSnapshot) => ({
-  addr: snapshot.addr,
-  value: snapshot.value,
-  formula: snapshot.formula,
-});
-
-const formulaNumber = (wb: WorkbookHandle, addr: Addr): number | null => {
-  const value = wb.getValue(addr);
-  return isFiniteNumber(value) ? value.value : null;
-};
-
-const dataIntent = (
-  instance: SpreadsheetInstance,
-  operation: 'valueEdit' | 'formulaEdit',
-  cells: readonly Addr[],
-  commandId: string,
-) =>
-  instance.commands.canExecute({
-    operation,
-    origin: 'ribbon',
-    commandId,
-    effects: [{ kind: 'cells', cells, includesFormula: operation === 'formulaEdit' }],
-  });
 
 /** The sheet-level writes of Subtotal: the outline it groups (or ungroups) and, when asked, the
  *  page breaks it adds. */
@@ -375,56 +187,6 @@ const subtotalIntents = (
   ];
 };
 
-const parseDestination = (
-  wb: WorkbookHandle,
-  raw: string,
-  fallbackSheet: number,
-  rows: number,
-  cols: number,
-): Range | null => {
-  const parsed = parseMacRange(wb, raw, fallbackSheet);
-  if (!parsed) return null;
-  const area = parsed.range;
-  if (rangeArea(area) === 1) {
-    const r1 = area.r0 + rows - 1;
-    const c1 = area.c0 + cols - 1;
-    if (r1 > MAX_ROW || c1 > MAX_COL) return null;
-    return { sheet: area.sheet, r0: area.r0, c0: area.c0, r1, c1 };
-  }
-  return area.r1 - area.r0 + 1 === rows && area.c1 - area.c0 + 1 === cols ? area : null;
-};
-
-const numericAggregate = (values: readonly CellValue[], fn: MacDataFunction): CellValue => {
-  const numbers = values.filter(isFiniteNumber).map((value) => value.value);
-  if (fn === 'count') return { kind: 'number', value: numbers.length };
-  if (numbers.length === 0) return { kind: 'blank' };
-  switch (fn) {
-    case 'sum':
-      return { kind: 'number', value: numbers.reduce((sum, value) => sum + value, 0) };
-    case 'average':
-      return {
-        kind: 'number',
-        value: numbers.reduce((sum, value) => sum + value, 0) / numbers.length,
-      };
-    case 'min':
-      return {
-        kind: 'number',
-        value: numbers.reduce(
-          (minimum, value) => Math.min(minimum, value),
-          Number.POSITIVE_INFINITY,
-        ),
-      };
-    case 'max':
-      return {
-        kind: 'number',
-        value: numbers.reduce(
-          (maximum, value) => Math.max(maximum, value),
-          Number.NEGATIVE_INFINITY,
-        ),
-      };
-  }
-};
-
 /** Return true when a source range is covered by a table, pivot, or merge.
  * Subtotal intentionally refuses the whole construct because structural row
  * insertion can otherwise corrupt the object's definition. */
@@ -460,464 +222,6 @@ export function supportsSubtotal(wb: WorkbookHandle): boolean {
   return wb.functionMetadata('SUBTOTAL') !== null;
 }
 
-const registerGoalSeekSolution = (
-  request: GoalSeekRequest,
-  sourceBytes: Uint8Array,
-  solution: GoalSeekSolution,
-): MacDataResult<GoalSeekSolution> => {
-  goalSeekProofs.set(solution, {
-    sourceBytes: new Uint8Array(sourceBytes),
-    formulaCell: { ...request.formulaCell },
-    changingCell: { ...request.changingCell },
-    targetValue: request.targetValue,
-    tolerance: request.tolerance,
-    maxIterations: request.maxIterations,
-    solution,
-  });
-  return success(solution);
-};
-
-/** Goal Seek runs entirely on a scratch workbook created from the latest
- * saved bytes. The live handle is only touched by the final controller
- * command after the caller has rechecked the source snapshots. */
-export async function solveMacGoalSeek(
-  instance: SpreadsheetInstance,
-  request: GoalSeekRequest,
-): Promise<MacDataResult<GoalSeekSolution>> {
-  const { workbook: wb } = instance;
-  if (!Number.isFinite(request.targetValue)) return failure('invalid', 'targetNotFinite');
-  if (sameAddr(request.formulaCell, request.changingCell)) {
-    return failure('invalid', 'sameCell');
-  }
-  const formula = wb.cellFormula(request.formulaCell);
-  if (!formula) return failure('invalid', 'noFormula');
-  if (wb.cellFormula(request.changingCell) !== null) {
-    return failure('invalid', 'changingHasFormula');
-  }
-  const changing = wb.getValue(request.changingCell);
-  if (!(changing.kind === 'blank' || isFiniteNumber(changing))) {
-    return failure('invalid', 'changingNotNumeric');
-  }
-  const authorization = dataIntent(
-    instance,
-    'valueEdit',
-    [request.changingCell],
-    'mac.data.goalSeek',
-  );
-  if (!authorization.allowed) return failure('rejected', 'notEditable', authorization);
-
-  let scratch: WorkbookHandle | null = null;
-  try {
-    const sourceBytes = new Uint8Array(wb.save({ snapshot: true }));
-    // The scratch book calculates under the profile of the book it copies.
-    const profile = wb.spreadsheetProfileId();
-    scratch = await WorkbookHandle.loadBytes(sourceBytes, {
-      preferStub: wb.isStub,
-      ...(profile
-        ? {
-            locale: profile.slice(profile.indexOf('-') + 1),
-            platform: profile.startsWith('mac-') ? ('mac' as const) : ('default' as const),
-          }
-        : {}),
-    });
-    // A workbook in Manual calculation mode can carry stale cached results in
-    // its saved bytes. Goal Seek always starts from a fresh calculation and
-    // explicitly recalculates every trial for the same reason.
-    scratch.recalc();
-    if (scratch.cellFormula(request.formulaCell) !== formula) {
-      return failure('unsupported', 'scratchUnsupported');
-    }
-    const initial = changing.kind === 'number' ? changing.value : 0;
-    const tolerance = request.tolerance ?? GOAL_SEEK_MAX_CHANGE;
-    if (!Number.isFinite(tolerance) || tolerance < 0) {
-      return failure('invalid', 'invalidTolerance');
-    }
-    const requestedIterations = request.maxIterations ?? MAX_GOAL_SEEK_ITERATIONS;
-    if (!Number.isFinite(requestedIterations) || requestedIterations < 1) {
-      return failure('invalid', 'invalidIterations');
-    }
-    const maxIterations = Math.max(
-      1,
-      Math.min(MAX_GOAL_SEEK_ITERATIONS, Math.trunc(requestedIterations)),
-    );
-    // Returns the formula value for a trial changing value, or null when the
-    // trial or the result is not a finite number.
-    const evaluate = (value: number): number | null => {
-      if (!Number.isFinite(value)) return null;
-      scratch?.applyCellPatchAtomic([
-        { addr: request.changingCell, value: { kind: 'number', value }, formula: null },
-      ]);
-      scratch?.recalc();
-      return formulaNumber(scratch as WorkbookHandle, request.formulaCell);
-    };
-    const finish = (
-      changingValue: number,
-      formulaValue: number,
-      iterations: number,
-      converged: boolean,
-    ): MacDataResult<GoalSeekSolution> =>
-      registerGoalSeekSolution(request, sourceBytes, {
-        changingValue,
-        formulaValue,
-        iterations,
-        converged,
-      });
-
-    const initialValue = evaluate(initial);
-    if (initialValue === null) return failure('invalid', 'nonFiniteResult');
-    const target = request.targetValue;
-    if (Math.abs(initialValue - target) < tolerance) return finish(initial, initialValue, 0, true);
-    // Desktop Goal Seek is a secant search scaled by s = |x0| (1 when x0 is
-    // 0): a first trial s/100 away, then secant steps capped at s/10 with the
-    // cap doubling per step. A trial is kept when it lowers |residual| or
-    // crosses the target; otherwise the half step is tried, and failing that
-    // the search widens from the last kept point by the doubling cap.
-    const scale = initial === 0 ? 1 : Math.abs(initial);
-    const probe = GOAL_SEEK_PROBE * scale;
-    const firstLimit = GOAL_SEEK_STEP_LIMIT * scale;
-    const initialResidual = initialValue - target;
-    const improves = (next: number | null, residual: number): next is number => {
-      if (next === null) return false;
-      const r = next - target;
-      return Math.abs(r) < Math.abs(residual) || r > 0 !== residual > 0;
-    };
-    // The last finite trial is what the desktop app leaves in the cell.
-    let lastX = initial;
-    let lastValue = initialValue;
-    const trial = (candidate: number): number | null => {
-      const next = evaluate(candidate);
-      if (next !== null) {
-        lastX = candidate;
-        lastValue = next;
-      }
-      return next;
-    };
-    const finishLast = (iterations: number): MacDataResult<GoalSeekSolution> =>
-      finish(lastX, lastValue, iterations, false);
-
-    let first: number | null = null;
-    let firstValue = 0;
-    let iterations = 1;
-    for (const candidate of [initial + probe, initial - probe]) {
-      const next = trial(candidate);
-      if (improves(next, initialResidual)) {
-        first = candidate;
-        firstValue = next;
-        break;
-      }
-    }
-    for (let doublings = 1; first === null && doublings <= GOAL_SEEK_PROBE_DOUBLINGS; doublings++) {
-      const candidate = initial - probe * 2 ** doublings;
-      const next = trial(candidate);
-      iterations += 1;
-      if (improves(next, initialResidual)) {
-        first = candidate;
-        firstValue = next;
-      }
-    }
-    if (first === null) return finishLast(iterations);
-    if (Math.abs(firstValue - target) < tolerance)
-      return finish(first, firstValue, iterations, true);
-
-    const direction = first > initial ? 1 : -1;
-    let previous = initial;
-    let previousResidual = initialResidual;
-    let x = first;
-    let value = firstValue;
-    let limit = firstLimit;
-    // While every step is capped in the first trial's direction, positions are
-    // measured from the first trial, as the desktop app does.
-    let walking = true;
-    let widening = 0;
-    const steps = Math.min(GOAL_SEEK_SEARCH_STEPS, maxIterations - iterations);
-    for (let step = 0; step < steps; step += 1) {
-      iterations += 1;
-      const residual = value - target;
-      let candidate: number;
-      if (widening !== 0) {
-        candidate = x + widening * limit;
-        limit *= 2;
-        const next = trial(candidate);
-        if (improves(next, residual)) {
-          widening = 0;
-          previous = x;
-          previousResidual = residual;
-          x = candidate;
-          value = next;
-          if (Math.abs(value - target) < tolerance) return finish(x, value, iterations, true);
-        }
-        continue;
-      }
-      let delta =
-        residual === previousResidual
-          ? -direction * Number.POSITIVE_INFINITY
-          : -residual * ((x - previous) / (residual - previousResidual));
-      const capped = Math.abs(delta) > limit;
-      if (capped) delta = Math.sign(delta) * limit;
-      if (capped && walking && Math.sign(delta) === direction) {
-        candidate = first + direction * (2 * limit - firstLimit);
-      } else {
-        walking = false;
-        candidate = x + delta;
-      }
-      limit *= 2;
-      let next = trial(candidate);
-      if (!improves(next, residual)) {
-        walking = false;
-        const half = x + (candidate - x) / 2;
-        const halfValue = evaluate(half);
-        if (!improves(halfValue, residual)) {
-          widening = candidate > x ? 1 : -1;
-          continue;
-        }
-        candidate = half;
-        next = halfValue;
-      }
-      previous = x;
-      previousResidual = residual;
-      x = candidate;
-      value = next;
-      if (Math.abs(value - target) < tolerance) return finish(x, value, iterations, true);
-    }
-    return finishLast(iterations);
-  } catch (error) {
-    return failure('invalid', 'failed', thrownReason(error));
-  } finally {
-    scratch?.dispose();
-  }
-}
-
-/** Apply a Goal Seek result (converged or the last iterate) exactly once through the interaction
- * controller. The controller rechecks protection/restrictions and creates the
- * real one-step undo/redo intent. */
-export function commitMacGoalSeek(
-  instance: SpreadsheetInstance,
-  request: GoalSeekRequest,
-  solution: GoalSeekSolution,
-  formulaSnapshot: CellSnapshot,
-  changingSnapshot: CellSnapshot,
-): MacDataResult<void> {
-  const currentFormula = cellSnapshot(instance.workbook, request.formulaCell);
-  const currentChanging = cellSnapshot(instance.workbook, request.changingCell);
-  if (
-    !sameSnapshot(currentFormula, formulaSnapshot) ||
-    !sameSnapshot(currentChanging, changingSnapshot)
-  ) {
-    return failure('stale', 'stale');
-  }
-  const proof = goalSeekProofs.get(solution);
-  if (
-    !proof ||
-    !sameAddr(proof.formulaCell, request.formulaCell) ||
-    !sameAddr(proof.changingCell, request.changingCell) ||
-    !Object.is(proof.targetValue, request.targetValue) ||
-    !Object.is(proof.tolerance, request.tolerance) ||
-    !Object.is(proof.maxIterations, request.maxIterations) ||
-    !Object.is(proof.solution.changingValue, solution.changingValue) ||
-    !Object.is(proof.solution.formulaValue, solution.formulaValue) ||
-    !Object.is(proof.solution.iterations, solution.iterations) ||
-    proof.solution.converged !== solution.converged
-  ) {
-    return failure('stale', 'stale');
-  }
-  let currentBytes: Uint8Array;
-  try {
-    currentBytes = instance.workbook.save({ snapshot: true });
-  } catch {
-    return failure('stale', 'stale');
-  }
-  if (!sameSavedWorkbook(proof.sourceBytes, currentBytes)) {
-    return failure('stale', 'stale');
-  }
-  const result = instance.commands.execute({
-    type: 'cellBatch',
-    operation: 'valueEdit',
-    origin: 'ribbon',
-    commandId: 'mac.data.goalSeek',
-    changes: [
-      {
-        addr: request.changingCell,
-        value: { kind: 'number', value: solution.changingValue },
-        formula: null,
-      },
-    ],
-  });
-  return result.status === 'applied'
-    ? success(undefined)
-    : failure('rejected', 'writeFailed', result.rejections[0]);
-}
-
-/** Consolidate that matches columns by top-row label and/or rows by left-column label;
- *  an axis without labels is matched by position. Cells no source reaches stay empty. */
-function planLabelledConsolidate(
-  instance: SpreadsheetInstance,
-  request: ConsolidateRequest,
-  sources: readonly Range[],
-  fallbackSheet: number,
-): MacDataResult<ConsolidateSolution> {
-  const wb = instance.workbook;
-  const topRow = request.topRow === true;
-  const leftColumn = request.leftColumn === true;
-  const rowKeys = new Map<string, CellValue>();
-  const colKeys = new Map<string, CellValue>();
-  const buckets = new Map<string, CellValue[]>();
-  const keyOf = (value: CellValue, position: number, labelled: boolean): string | null =>
-    labelled ? (value.kind === 'blank' ? null : `t:${subtotalLabel(value)}`) : `p:${position}`;
-  let sourceCells = 0;
-  for (const range of sources) {
-    const r0 = range.r0 + (topRow ? 1 : 0);
-    const c0 = range.c0 + (leftColumn ? 1 : 0);
-    sourceCells += (range.r1 - range.r0 + 1) * (range.c1 - range.c0 + 1);
-    for (let row = r0; row <= range.r1; row += 1) {
-      const rowLabel = leftColumn
-        ? wb.getValue({ sheet: range.sheet, row, col: range.c0 })
-        : ({ kind: 'blank' } as CellValue);
-      const rk = keyOf(rowLabel, row - r0, leftColumn);
-      if (rk === null) continue;
-      if (!rowKeys.has(rk)) rowKeys.set(rk, rowLabel);
-      for (let col = c0; col <= range.c1; col += 1) {
-        const colLabel = topRow
-          ? wb.getValue({ sheet: range.sheet, row: range.r0, col })
-          : ({ kind: 'blank' } as CellValue);
-        const ck = keyOf(colLabel, col - c0, topRow);
-        if (ck === null) continue;
-        if (!colKeys.has(ck)) colKeys.set(ck, colLabel);
-        const bucketKey = `${rk}\u0000${ck}`;
-        const list = buckets.get(bucketKey) ?? [];
-        list.push(wb.getValue({ sheet: range.sheet, row, col }));
-        buckets.set(bucketKey, list);
-      }
-    }
-  }
-  if (sourceCells > MAX_CONSOLIDATE_CELLS) return failure('unsupported', 'areaLimit');
-  // Position keys stay in numeric order even when a later source is larger.
-  const ordered = (keys: Map<string, CellValue>, labelled: boolean): [string, CellValue][] =>
-    labelled ? [...keys] : [...keys].sort((a, b) => Number(a[0].slice(2)) - Number(b[0].slice(2)));
-  const rowList = ordered(rowKeys, leftColumn);
-  const colList = ordered(colKeys, topRow);
-  const rows = rowList.length + (topRow ? 1 : 0);
-  const cols = colList.length + (leftColumn ? 1 : 0);
-  if (rowList.length === 0 || colList.length === 0) return failure('invalid', 'noSources');
-  const destination = parseDestination(wb, request.destination, fallbackSheet, rows, cols);
-  if (!destination) return failure('invalid', 'invalidDestination');
-  if (sources.some((source) => rangesIntersect(source, destination))) {
-    return failure('invalid', 'destinationOverlapsSource');
-  }
-  const output: CellValue[] = [];
-  const blankValue: CellValue = { kind: 'blank' };
-  if (topRow) {
-    if (leftColumn) output.push(blankValue);
-    for (const [, label] of colList) output.push(label);
-  }
-  for (const [rk, rowLabel] of rowList) {
-    if (leftColumn) output.push(rowLabel);
-    for (const [ck] of colList) {
-      const values = buckets.get(`${rk}\u0000${ck}`);
-      output.push(values ? numericAggregate(values, request.function) : blankValue);
-    }
-  }
-  const authorization = dataIntent(
-    instance,
-    'valueEdit',
-    cellAddresses(destination),
-    'mac.data.consolidate',
-  );
-  if (!authorization.allowed) return failure('rejected', 'notEditable', authorization);
-  return success({ destination, values: output });
-}
-
-/** Position-based Consolidate. The destination must not overlap any source, so
- * a run can never overwrite its own inputs. Unsupported label/link/replace modes are intentionally absent from
- * this operation; the dialog exposes them as disabled affordances. */
-export function planMacConsolidate(
-  instance: SpreadsheetInstance,
-  request: ConsolidateRequest,
-): MacDataResult<ConsolidateSolution> {
-  const wb = instance.workbook;
-  const fallbackSheet = instance.store.getState().data.sheetIndex;
-  if (request.sources.length === 0) return failure('invalid', 'noSources');
-  if (!MAC_DATA_FUNCTIONS.has(request.function)) {
-    return failure('invalid', 'invalidFunction');
-  }
-  const parsedSources: Range[] = [];
-  for (const raw of request.sources) {
-    const parsed = parseMacRange(wb, raw, fallbackSheet);
-    if (!parsed) return failure('invalid', 'invalidSource');
-    parsedSources.push(parsed.range);
-  }
-  const first = parsedSources[0];
-  if (!first) return failure('invalid', 'noSources');
-  if (request.topRow || request.leftColumn) {
-    return planLabelledConsolidate(instance, request, parsedSources, fallbackSheet);
-  }
-  const rows = first.r1 - first.r0 + 1;
-  const cols = first.c1 - first.c0 + 1;
-  const area = rows * cols;
-  if (
-    area <= 0 ||
-    area > MAX_CONSOLIDATE_CELLS ||
-    area * parsedSources.length > MAX_CONSOLIDATE_CELLS
-  ) {
-    return failure('unsupported', 'areaLimit');
-  }
-  if (
-    parsedSources.some(
-      (range) => range.r1 - range.r0 + 1 !== rows || range.c1 - range.c0 + 1 !== cols,
-    )
-  ) {
-    return failure('invalid', 'dimensionMismatch');
-  }
-  const destination = parseDestination(wb, request.destination, fallbackSheet, rows, cols);
-  if (!destination) return failure('invalid', 'invalidDestination');
-  if (parsedSources.some((source) => rangesIntersect(source, destination))) {
-    return failure('invalid', 'destinationOverlapsSource');
-  }
-  const sourceValues = parsedSources.map((range) => {
-    const values: CellValue[] = [];
-    for (let row = range.r0; row <= range.r1; row += 1) {
-      for (let col = range.c0; col <= range.c1; col += 1) {
-        values.push(wb.getValue({ sheet: range.sheet, row, col }));
-      }
-    }
-    return values;
-  });
-  const output: CellValue[] = [];
-  for (let index = 0; index < area; index += 1) {
-    output.push(
-      numericAggregate(
-        sourceValues.map((values) => values[index] ?? { kind: 'blank' }),
-        request.function,
-      ),
-    );
-  }
-  const outputAddresses = cellAddresses(destination);
-  const authorization = dataIntent(instance, 'valueEdit', outputAddresses, 'mac.data.consolidate');
-  if (!authorization.allowed) return failure('rejected', 'notEditable', authorization);
-  return success({ destination, values: output });
-}
-
-export function commitMacConsolidate(
-  instance: SpreadsheetInstance,
-  _request: ConsolidateRequest,
-  solution: ConsolidateSolution,
-): MacDataResult<void> {
-  const addresses = cellAddresses(solution.destination);
-  const result = instance.commands.execute({
-    type: 'cellBatch',
-    operation: 'valueEdit',
-    origin: 'ribbon',
-    commandId: 'mac.data.consolidate',
-    changes: addresses.map((addr, index) => ({
-      addr,
-      value: solution.values[index] ?? { kind: 'blank' },
-      formula: null,
-    })),
-  });
-  return result.status === 'applied'
-    ? success(undefined)
-    : failure('rejected', 'writeFailed', result.rejections[0]);
-}
-
 const subtotalFunctionCode = (fn: MacDataFunction): number => {
   switch (fn) {
     case 'average':
@@ -932,26 +236,6 @@ const subtotalFunctionCode = (fn: MacDataFunction): number => {
       return 9;
   }
 };
-
-const subtotalLabel = (value: CellValue): string => {
-  if (value.kind === 'blank') return '';
-  if (value.kind === 'number') return String(value.value);
-  if (value.kind === 'bool') return formatBoolean(value.value);
-  if (value.kind === 'text') return value.value;
-  return value.text;
-};
-
-export function formatMacCellAddress(addr: Addr): string {
-  return formatA1Cell(addr.row, addr.col);
-}
-
-export function formatMacRangeAddress(wb: WorkbookHandle, range: Range): string {
-  const sheet = wb.sheetName(range.sheet);
-  const prefix = `${quoteSheetName(sheet)}!`;
-  const first = formatMacCellAddress({ sheet: range.sheet, row: range.r0, col: range.c0 });
-  const last = formatMacCellAddress({ sheet: range.sheet, row: range.r1, col: range.c1 });
-  return `${prefix}${first === last ? first : `${first}:${last}`}`;
-}
 
 /** The relative same-sheet range a SUBTOTAL row sums, as Excel writes it. */
 const formulaRange = (col: number, row0: number, row1: number): string =>
@@ -1313,5 +597,3 @@ export function replaceMacSubtotals(
     return failure('invalid', 'failed', thrownReason(error));
   }
 }
-
-export { cellPatchFromSnapshot, cellSnapshot, sameSnapshot };
