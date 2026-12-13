@@ -25,6 +25,8 @@ body {
 
 .demo {
   display: grid;
+  /* A definite column, so the header's intrinsic width cannot widen the page past the viewport. */
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto 1fr;
   height: 100vh;
   width: 100vw;
