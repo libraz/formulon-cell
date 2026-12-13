@@ -1,0 +1,102 @@
+/* ── Header ─────────────────────────────────────────────────────────── */
+.demo__head {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding: 0;
+  background: var(--fc-tb-card);
+  border-bottom: 1px solid var(--fc-tb-line-soft);
+}
+
+.demo__quick,
+.demo__account {
+  display: flex;
+  align-items: center;
+}
+
+.demo__quick {
+  gap: 2px;
+}
+
+.demo__title-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--fc-tb-title-fg);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.demo__title-icon:hover:not(:disabled),
+.demo__share:hover {
+  background: var(--fc-tb-ribbon-hover);
+  border-color: var(--fc-tb-ribbon-line);
+}
+
+.demo__share--active {
+  background: var(--fc-tb-ribbon-pressed);
+  border-color: var(--fc-tb-ribbon-line);
+}
+
+.demo__account {
+  justify-content: end;
+  gap: 8px;
+}
+
+.demo__share {
+  height: 26px;
+  padding: 0 11px;
+  border: 1px solid var(--fc-tb-ribbon-line);
+  border-radius: 4px;
+  background: var(--fc-tb-ribbon-bg);
+  color: var(--fc-tb-fg);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.demo__account .demo__share:not(.demo__pane-toggle) {
+  border-color: var(--fc-tb-title-strong);
+  background: var(--fc-tb-title-strong);
+  color: #ffffff;
+}
+
+.demo__account .demo__share:not(.demo__pane-toggle):hover {
+  border-color: var(--fc-tb-accent-strong);
+  background: var(--fc-tb-accent);
+  color: #ffffff;
+}
+
+.demo__avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--fc-tb-input-bg);
+  color: var(--fc-tb-accent);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+/* The page heading names the open workbook for assistive technology; the title bar already
+ * shows the name, so the heading itself is not drawn. */
+.demo__visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
