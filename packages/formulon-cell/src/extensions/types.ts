@@ -40,9 +40,9 @@ export interface ExtensionContext {
   refreshCells(): void;
   /** Triggers a re-paint without mutating state. */
   invalidate(): void;
-  /** Look up another extension's handle by id. Returns undefined if the
+  /** Look up another extension's handle by id. Returns null if the
    *  extension wasn't loaded — callers must handle absence. */
-  resolve<T extends ExtensionHandle = ExtensionHandle>(id: string): T | undefined;
+  resolve<T extends ExtensionHandle = ExtensionHandle>(id: string): T | null;
 }
 
 /** The parts of the instance an extension can use. */

@@ -81,13 +81,14 @@ describe('Spreadsheet feature registry', () => {
     const host = document.createElement('div');
     document.body.appendChild(host);
     const workbook = await WorkbookHandle.createDefault({ preferStub: true });
-    const resolved: Record<string, ExtensionHandle | undefined> = {};
+    const resolved: Record<string, ExtensionHandle | null> = {};
     const ext: Extension = {
       id: 'probe',
       setup(ctx) {
         for (const id of ['clipboard', 'pasteSpecial', 'statusBar', 'workbookObjects']) {
           resolved[id] = ctx.resolve(id);
         }
+        resolved.missing = ctx.resolve('notLoaded');
         return { dispose() {} };
       },
     };
@@ -98,6 +99,7 @@ describe('Spreadsheet feature registry', () => {
     expect(resolved.pasteSpecial).toBeTruthy();
     expect(resolved.statusBar).toBeTruthy();
     expect(resolved.workbookObjects).toBeTruthy();
+    expect(resolved.missing).toBeNull();
     expect(instance.features.probe).toBeTruthy();
 
     instance.dispose();

@@ -102,8 +102,8 @@ export function createExtensionRegistry(deps: ExtensionRegistryDeps): ExtensionR
     };
   };
   const history = createHistoryView(deps.context.history);
-  const resolve = <T extends ExtensionHandle = ExtensionHandle>(id: string): T | undefined =>
-    (featureRegistry.get(id) ?? userHandles.get(id)) as T | undefined;
+  const resolve = <T extends ExtensionHandle = ExtensionHandle>(id: string): T | null =>
+    (featureRegistry.get(id) ?? userHandles.get(id) ?? null) as T | null;
   const builtInCtx: BuiltInExtensionContext = {
     ...deps.context,
     get workbook() {
