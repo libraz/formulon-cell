@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import pkg from '../../../package.json' with { type: 'json' };
 import { WorkbookHandle } from '../../../src/engine/workbook-handle.js';
+
+const pinnedEngine = pkg.dependencies['@libraz/formulon'];
 
 const addr = (row: number) => ({ sheet: 0, row, col: 0 });
 
@@ -10,7 +13,7 @@ describe('formulon 0.13 integration', () => {
       const first = await WorkbookHandle.createDefault();
       try {
         expect(first.isStub).toBe(false);
-        expect(first.version).toBe('0.19.0');
+        expect(first.version).toBe(pinnedEngine);
         first.withBatchedRecalc(() => {
           for (let row = 0; row < 3; row += 1) first.setNumber(addr(row), 0);
           first.setFormula(addr(3), `=SUBTOTAL(${code},A1:A3)`);
