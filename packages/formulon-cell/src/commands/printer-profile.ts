@@ -70,9 +70,15 @@ export const normalizePrinterProfile = (profile: PrinterProfile): PrinterProfile
   };
 };
 
-export const normalizePrinterProfiles = (
+export function normalizePrinterProfiles(
+  profiles: readonly PrinterProfile[],
+): readonly PrinterProfile[];
+export function normalizePrinterProfiles(
   profiles: readonly PrinterProfile[] | undefined,
-): readonly PrinterProfile[] | undefined => {
+): readonly PrinterProfile[] | undefined;
+export function normalizePrinterProfiles(
+  profiles: readonly PrinterProfile[] | undefined,
+): readonly PrinterProfile[] | undefined {
   if (!profiles) return undefined;
   const seen = new Set<string>();
   const normalized: PrinterProfile[] = [];
@@ -91,7 +97,7 @@ export const normalizePrinterProfiles = (
     normalized.push(profile);
   }
   return normalized;
-};
+}
 
 const hostPaperSize = (value: string | undefined): PaperSize | undefined =>
   PAPER_SIZES.has(value as PaperSize) ? (value as PaperSize) : undefined;
@@ -110,9 +116,8 @@ const printerProfileName = (
 };
 
 export const printerProfilesFromHostDevices = (
-  devices: readonly HostPrinterDevice[] | undefined,
-): readonly PrinterProfile[] | undefined => {
-  if (!devices) return undefined;
+  devices: readonly HostPrinterDevice[],
+): readonly PrinterProfile[] => {
   const profiles: PrinterProfile[] = [];
   devices.forEach((device, deviceIndex) => {
     const papers = device.paperOptions?.length ? device.paperOptions : [device];

@@ -277,7 +277,7 @@ describe('page setup commands', () => {
         printableBounds: { top: 0.32, right: 0.28, bottom: 0.34, left: 0.28 },
       },
     ]);
-    expect(printerProfilesFromHostDevices(undefined)).toBeUndefined();
+    expect(printerProfilesFromHostDevices([])).toEqual([]);
   });
 
   it('applies and clears host printer profile bounds on the sheet page setup', () => {
