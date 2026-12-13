@@ -44,6 +44,12 @@ jobs:
           FC_TEST_TIMEOUT_SCALE: '3'
         run: yarn test --run
 
+      - name: Run consumer API tests
+        env:
+          NODE_OPTIONS: '--max-old-space-size=4096'
+          FC_TEST_TIMEOUT_SCALE: '3'
+        run: yarn test:api
+
       - name: Prepare packages for publish
         run: |
           cp LICENSE packages/formulon-cell/
