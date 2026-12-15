@@ -32,8 +32,8 @@ export default defineConfig({
       include: ['src/**/*.ts'],
       exclude: ['src/**/*.d.ts', 'src/**/index.ts', 'src/vite-env.d.ts'],
       reporter: process.env.CI ? ['text', 'lcov'] : ['text', 'html', 'lcov'],
-      // What the fast tier measures; the slow tier adds about 0.1 point on each.
-      thresholds: { statements: 89.9, branches: 82.0, functions: 90.7, lines: 93.0 },
+      // Held by the fast tier alone, so a per-push run guards the same floor as the whole suite.
+      thresholds: { statements: 90.1, branches: 82.1, functions: 91, lines: 93.17 },
     },
     // `fast:*` runs on every push; `slow` (`*.slow.test.ts`) nightly and before a release.
     projects: [
