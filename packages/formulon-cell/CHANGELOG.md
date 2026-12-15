@@ -4,6 +4,36 @@ All notable changes to `@libraz/formulon-cell` are documented here. The
 format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versioning is [SemVer](https://semver.org/).
 
+## 0.17.0 — 2026-12-15
+
+Requires `@libraz/formulon` 0.21.0. `@libraz/formulon-cell-react` and `@libraz/formulon-cell-vue` are released at the same version. For the engine's changes to inserted shapes, shape names and default row heights, see the engine's [Upgrading from 0.20 to 0.21](https://github.com/libraz/formulon/blob/main/docs/releases/upgrading-0.21.md) guide.
+
+### Changed
+
+- **Breaking:** A shape, text box, picture or chart inserted from the ribbon takes the name the engine gives it: the word for its kind in the workbook profile's language and the object id less one, so a rectangle, a text box and a picture inserted in that order are `Rectangle 1`, `TextBox 2` and `Picture 3`. Before, each kind was numbered on its own in the UI language. The word follows the workbook profile, not the UI language. Ink objects take the engine's picture name. Code that looked a drawing up by its default name reads the name from the inserted object instead.
+- **Breaking:** A shape inserted from the ribbon is drawn and saved with the theme style the engine gives it (the accent fill, a darker outline and light text), and a text box with the engine's white fill and grey outline, instead of colours the component wrote for it. A fill or outline the user sets is written as the shape's own and replaces only that part; clearing it returns the shape to its style.
+- Shape text is drawn with the shape's text anchor, alignment and insets, and in the font colour, size and theme font (heading or body) the shape draws with, where it was always drawn top-left at 11 pt in the body font. The in-place text editor uses the same box, insets, anchor and line height, so text stays where it is when editing starts and ends.
+
+### Added
+
+- `Shape.getEffectiveStyle()` on the workbook facade: the fill, outline, font scheme, font colour and font size a shape is drawn with once its style is resolved against the theme. `Shape.getProperties()` carries the engine's text-frame keys (`textAnchor`, `textAlign`, `textInsetLeftPt`, `textInsetTopPt`, `textInsetRightPt`, `textInsetBottomPt`, `fontSizePt`, `fontColor`).
+- `SessionIllustration` fields `textAnchor`, `textAlign`, `textInsetLeftPt`, `textInsetTopPt`, `textInsetRightPt`, `textInsetBottomPt`, `nativeFillStyle`, `nativeLineStyle` and `nativeTextStyle`, with the types `SessionTextAnchor`, `SessionTextAlign`, `SessionFontScheme` and `SessionTextStyle`; `SessionChart.name`.
+
+### Fixed
+
+- Rows: a workbook whose only sheet hides rows by default shows its rows at the Normal font's height (25 px on Japanese Windows profiles) instead of the 20 px platform default.
+
+### Known limitations
+
+- A shape text anchor of justify (`just`) is drawn as top.
+- A shape text anchor of distributed (`dist`) is drawn as top.
+- A shape text alignment of distributed (`dist`) is drawn as left.
+- A shape text alignment of Thai distributed (`thaiDist`) is drawn as left.
+- A shape text alignment of justify (`just`) is drawn as left.
+- A shape text alignment of low justify (`justLow`) is drawn as left.
+- A shape's line spacing is drawn as a fixed 1.2 em line height.
+- A shape's second and later paragraphs are drawn with the first paragraph's alignment, size and colour.
+
 ## 0.16.0 — 2026-12-14
 
 Requires `@libraz/formulon` 0.20.0. `@libraz/formulon-cell-react` and `@libraz/formulon-cell-vue` are released at the same version. For the engine's changes to circular references, edit errors and recalculation, see the engine's [Upgrading from 0.19 to 0.20](https://github.com/libraz/formulon/blob/main/docs/releases/upgrading-0.20.md) guide.
