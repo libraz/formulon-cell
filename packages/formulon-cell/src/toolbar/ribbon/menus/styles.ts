@@ -143,9 +143,35 @@ export const tableStyleSwatchGrid = (elements: StyleElementFormats): HTMLDivElem
   return grid;
 };
 
+// A built-in swatch depends only on its name and the theme, so a document draws each once and
+// clones it; every ribbon render rebuilds the Format as Table menu.
+const builtinSwatchTemplates = new WeakMap<
+  Document,
+  { theme: string; grids: Map<string, HTMLDivElement> }
+>();
+
+/** The swatch of built-in table style `name` under `themeColors`. */
+export const builtinTableStyleSwatchGrid = (
+  name: string,
+  themeColors?: readonly number[],
+): HTMLDivElement => {
+  const theme = themeColors?.join(',') ?? '';
+  let cache = builtinSwatchTemplates.get(document);
+  if (cache?.theme !== theme) {
+    cache = { theme, grids: new Map() };
+    builtinSwatchTemplates.set(document, cache);
+  }
+  let template = cache.grids.get(name);
+  if (!template) {
+    template = tableStyleSwatchGrid(builtinTableStyleElements(name, themeColors) ?? {});
+    cache.grids.set(name, template);
+  }
+  return template.cloneNode(true) as HTMLDivElement;
+};
+
 const createStyleSwatch = (
   name: string,
-  elements: StyleElementFormats,
+  grid: HTMLDivElement,
   label: string,
   dataset: 'tableStyle' | 'pivotTableStyle' = 'tableStyle',
 ): HTMLButtonElement => {
@@ -157,7 +183,7 @@ const createStyleSwatch = (
     title: label,
     ariaLabel: label,
   });
-  btn.appendChild(tableStyleSwatchGrid(elements));
+  btn.appendChild(grid);
   return btn;
 };
 
@@ -282,7 +308,7 @@ export const createStylesMenuFactories = (deps: StylesMenuDeps): StylesMenuFacto
     const builtinSwatch = (entry: BuiltinTableStyle): HTMLButtonElement =>
       createStyleSwatch(
         entry.name,
-        builtinTableStyleElements(entry.name, themeColors) ?? {},
+        builtinTableStyleSwatchGrid(entry.name, themeColors),
         entry.name === ''
           ? t.tableStyleNone
           : (t.tableStyleSwatches[entry.name as keyof typeof t.tableStyleSwatches] ?? entry.name),
@@ -298,7 +324,7 @@ export const createStylesMenuFactories = (deps: StylesMenuDeps): StylesMenuFacto
           children:
             section.kind === 'custom'
               ? section.styles.map((style) =>
-                  createStyleSwatch(style.id, style.elements, style.label),
+                  createStyleSwatch(style.id, tableStyleSwatchGrid(style.elements), style.label),
                 )
               : section.styles.map(builtinSwatch),
         }),

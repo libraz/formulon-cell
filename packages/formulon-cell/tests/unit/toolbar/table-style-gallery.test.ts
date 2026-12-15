@@ -4,7 +4,10 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { builtinTableStyleElements } from '../../../src/engine/builtin-table-styles.js';
 import { dictionaries } from '../../../src/i18n/strings.js';
-import { createStylesMenuFactories } from '../../../src/toolbar/ribbon/menus/styles.js';
+import {
+  builtinTableStyleSwatchGrid,
+  createStylesMenuFactories,
+} from '../../../src/toolbar/ribbon/menus/styles.js';
 
 /** Swatch labels of the Mac Format as Table gallery, ja, in gallery order. */
 const JA_SWATCHES = [
@@ -162,5 +165,29 @@ describe('Format as Table gallery', () => {
       light9?.querySelectorAll<HTMLElement>('.fc-tb__tablestyle-swatch__cell') ?? [],
     ).filter((_, i) => i % 5 === 0 && i > 0);
     expect(rows.map((cell) => cell.style.borderTop !== '')).toEqual([true, true, true, true]);
+  });
+
+  it('gives each menu its own swatch nodes, drawn for the current theme', () => {
+    const cellsOf = (menu: HTMLElement): HTMLElement[] =>
+      Array.from(
+        menu.querySelectorAll<HTMLElement>(
+          '[data-table-style="TableStyleMedium2"] .fc-tb__tablestyle-swatch__cell',
+        ),
+      );
+    const first = gallery('ja');
+    const second = gallery('ja');
+    expect(cellsOf(first)).toHaveLength(25);
+    expect(cellsOf(second)).toHaveLength(25);
+    expect(cellsOf(first)[0]).not.toBe(cellsOf(second)[0]);
+
+    const theme = Array.from({ length: 12 }, (_, i) => 0xff000000 + i * 0x101010);
+    const header = (colors?: readonly number[]): string | undefined =>
+      builtinTableStyleSwatchGrid('TableStyleMedium2', colors).querySelector<HTMLElement>(
+        '.fc-tb__tablestyle-swatch__cell',
+      )?.style.background;
+    const themed = builtinTableStyleElements('TableStyleMedium2', theme)?.headerRow?.fill;
+    expect(themed).not.toBe(builtinTableStyleElements('TableStyleMedium2')?.headerRow?.fill);
+    expect(header(theme)).toBe(themed);
+    expect(header()).toBe(builtinTableStyleElements('TableStyleMedium2')?.headerRow?.fill);
   });
 });

@@ -3,10 +3,9 @@ import {
   tableStyleGallerySections,
 } from '../../commands/format-as-table.js';
 import { ribbonStyleTarget } from '../../commands/table-style-actions.js';
-import { builtinTableStyleElements } from '../../engine/builtin-table-styles.js';
 import { dictionaries } from '../../i18n/strings.js';
 import { focusSheet } from '../../interact/dialog-focus.js';
-import { tableStyleSwatchGrid } from './menus/styles.js';
+import { builtinTableStyleSwatchGrid, tableStyleSwatchGrid } from './menus/styles.js';
 import {
   blockedUnlessPermitted,
   createQuickStyleStrip,
@@ -49,8 +48,7 @@ export const createTableStyleGallery = (opts: RibbonStyleGalleryOptions): HTMLDi
                 entry.name === ''
                   ? tableStyleNone
                   : (names[entry.name as keyof typeof names] ?? entry.name),
-              thumbnail: () =>
-                tableStyleSwatchGrid(builtinTableStyleElements(entry.name, theme) ?? {}),
+              thumbnail: () => builtinTableStyleSwatchGrid(entry.name, theme),
               look: theme,
             })),
       );
