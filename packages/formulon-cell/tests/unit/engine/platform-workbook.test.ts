@@ -310,11 +310,11 @@ describe('undeclared default row height', () => {
     }
   });
 
-  it('falls back to the platform default row when no sheet reports the undeclared height', async () => {
+  it('shows rows of the only sheet, hidden by default, at the Normal font row height', async () => {
     const wb = await WorkbookHandle.createDefault({ locale: 'ja', platform: 'default' });
     try {
       undeclare(wb, 0, true);
-      expect(wb.getSheetDefaultLayoutPx(0)?.defaultRowHeight).toBe(20);
+      expect(wb.getSheetDefaultLayoutPx(0)?.defaultRowHeight).toBe(18.75 * PX_PER_PT);
     } finally {
       wb.dispose();
     }
