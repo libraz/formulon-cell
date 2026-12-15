@@ -25,6 +25,7 @@ vite.config.*.timestamp-*
 coverage
 .nyc_output
 .vitest-cache
+.vitest
 .playwright-cache
 playwright-report
 test-results
