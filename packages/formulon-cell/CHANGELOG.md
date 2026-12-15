@@ -17,7 +17,6 @@ Requires `@libraz/formulon` 0.21.0. `@libraz/formulon-cell-react` and `@libraz/f
 ### Added
 
 - `Shape.getEffectiveStyle()` on the workbook facade: the fill, outline, font scheme, font colour and font size a shape is drawn with once its style is resolved against the theme. `Shape.getProperties()` carries the engine's text-frame keys (`textAnchor`, `textAlign`, `textInsetLeftPt`, `textInsetTopPt`, `textInsetRightPt`, `textInsetBottomPt`, `fontSizePt`, `fontColor`).
-- `SessionIllustration` fields `textAnchor`, `textAlign`, `textInsetLeftPt`, `textInsetTopPt`, `textInsetRightPt`, `textInsetBottomPt`, `nativeFillStyle`, `nativeLineStyle` and `nativeTextStyle`, with the types `SessionTextAnchor`, `SessionTextAlign`, `SessionFontScheme` and `SessionTextStyle`; `SessionChart.name`.
 
 ### Fixed
 
