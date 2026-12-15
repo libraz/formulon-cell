@@ -320,6 +320,7 @@ describe('TSV paste value batching', () => {
       expect(wb.getValue({ sheet: 0, row: 3, col: 0 })).toEqual({ kind: 'number', value: 99 });
       expect(afterCommit).toHaveBeenCalledTimes(1);
     } finally {
+      vi.restoreAllMocks();
       host.remove();
       wb.dispose();
     }

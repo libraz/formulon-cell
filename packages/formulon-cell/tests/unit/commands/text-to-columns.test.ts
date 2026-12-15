@@ -1,8 +1,12 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { resetPasteDelimiters } from '../../../src/commands/clipboard/paste-delimiters.js';
 import { textToColumns } from '../../../src/commands/text-to-columns.js';
 import type { Addr } from '../../../src/engine/types.js';
 import type { WorkbookHandle } from '../../../src/engine/workbook-handle.js';
 import { createSpreadsheetStore, mutators } from '../../../src/store/store.js';
+
+// A delimited run records its delimiters for the session's later pastes.
+afterEach(() => resetPasteDelimiters());
 
 const key = (addr: Addr): string => `${addr.sheet}:${addr.row}:${addr.col}`;
 

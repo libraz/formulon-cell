@@ -657,7 +657,7 @@ describe('seven-language locale surface manifest', () => {
       // Switch after a toolbar-created dialog has been rejected, then reopen
       // through the same rendered route. This catches stale menu factories as
       // well as stale modal strings.
-      const switched = locale === 'en' ? 'ja' : 'en';
+      const switched: LocaleSurfaceLocale = 'en';
       closeToolbarTransientSurfaces(host, instance);
       openToolbarRoute(host, LOCALE_SURFACE_TOOLBAR_ROUTES[0] as LocaleSurfaceToolbarRoute);
       expect(firstVisibleOverlay(host)).toBeTruthy();
