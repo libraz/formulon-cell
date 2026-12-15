@@ -8,6 +8,8 @@ import {
   ChartPlotType,
   ColorKind,
   DrawingObjectKind,
+  ShapeTextAlign,
+  ShapeTextAnchor,
 } from '@libraz/formulon';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createDrawingClipboard } from '../../../src/commands/clipboard/drawing.js';
@@ -16,6 +18,8 @@ import {
   canDeleteIllustration,
   clearSessionIllustration,
   copySessionIllustration,
+  createRibbonTextBoxFromSelection,
+  createSessionImage,
   createSessionShape,
   duplicateSessionIllustration,
   pasteSessionIllustration,
@@ -30,11 +34,16 @@ import {
   applySessionShapeOutlineDash,
   applySessionShapeOutlineWeight,
   applySessionShapeRotation,
+  shapeFillColor,
+  shapeOutlineColor,
+  shapeOutlineWeight,
 } from '../../../src/commands/shape-format.js';
 import { deleteRows, insertRows } from '../../../src/commands/structure.js';
+import { syncChartFromEngine } from '../../../src/engine/charts-sync.js';
 import { drawingAnchorOf } from '../../../src/engine/drawing-geometry.js';
 import { hydrateImagesFromEngine } from '../../../src/engine/images-sync.js';
-import { shapeFromNative } from '../../../src/engine/shapes-sync.js';
+import { captureShapeInput, shapeFromNative } from '../../../src/engine/shapes-sync.js';
+import { cssColorFromArgb } from '../../../src/engine/theme-color.js';
 import { WorkbookHandle } from '../../../src/engine/workbook-handle.js';
 import type { EngineShape } from '../../../src/engine/workbook-handle-drawing-objects.js';
 import { en } from '../../../src/i18n/strings.js';
@@ -209,7 +218,8 @@ describe('shapes saved with the workbook', () => {
       prst: 'ellipse',
       fillKind: ShapePaint.Solid,
       fillRgb: 0xff0000,
-      lineKind: ShapePaint.Solid,
+      // A weight without a colour keeps the style's outline colour.
+      lineKind: ShapePaint.Unset,
       lineWidthEmu: 25400,
     });
     expect(only(store)).toMatchObject({
@@ -1258,5 +1268,225 @@ describe('copies of a saved shape', () => {
     expect(shapes[1]?.anchor.kind).toBe(AnchorKind.TwoCell);
     expect(shapes[1]?.anchor).not.toEqual(shapes[0]?.anchor);
     expect(shapes[2]?.anchor).toMatchObject({ kind: AnchorKind.TwoCell, fromRow: 20, fromCol: 1 });
+  });
+});
+
+describe('names the engine gives new drawings', () => {
+  it('takes the name of a new shape and text box from the engine', async () => {
+    const { wb, store } = await session();
+    createSessionShape(store, range, { id: 'r', shape: 'rectangle', x: 40, y: 40, w: 90, h: 50 });
+    createRibbonTextBoxFromSelection(store, range);
+
+    const names = wb.listShapes(0).map((shape) => shape.name);
+    expect(names).toEqual(['Rectangle 1', 'TextBox 2']);
+    expect(shapesOf(store).map((item) => item.name)).toEqual(names);
+  });
+
+  it('takes the name of a new picture from the engine', async () => {
+    const { wb, store } = await session();
+    const picture = createSessionImage(store, range, {
+      id: 'p',
+      src: 'data:image/png;base64,',
+      alt: 'logo.png',
+      bytes: PNG,
+      wb,
+    });
+
+    const [object] = wb.listDrawingObjects(0);
+    expect(object?.name).toBe('Picture 1');
+    expect(object?.description).toBe('logo.png');
+    expect(picture?.name).toBe('Picture 1');
+  });
+
+  it('takes the name of a chart from the engine', async () => {
+    const { wb, store } = await session();
+    wb.setText({ sheet: 0, row: 0, col: 0 }, 'k');
+    wb.setNumber({ sheet: 0, row: 1, col: 0 }, 1);
+    const objectId = wb.insertChart(0, {
+      type: ChartPlotType.Bar,
+      barDirection: ChartBarDirection.Column,
+      range: 'Sheet1!$A$1:$A$2',
+    });
+    if (objectId === null) throw new Error('no chart');
+
+    expect(syncChartFromEngine(wb, store, 0, objectId)?.name).toBe('Chart 1');
+  });
+});
+
+describe('paint a new shape takes from its style', () => {
+  const plain = (store: SpreadsheetStore, history: History | null = null) =>
+    createSessionShape(
+      store,
+      range,
+      { id: 's1', shape: 'rectangle', x: 120, y: 80, w: 200, h: 100 },
+      history,
+    );
+
+  it('states no fill or outline, and draws the ones its style resolves to', async () => {
+    const { wb, store } = await session();
+    plain(store);
+
+    const [shape] = wb.listShapes(0);
+    expect(shape?.fill).toBeNull();
+    expect(shape?.line).toBeNull();
+    const style = wb.shapeEffectiveStyle(0, shape?.objectId ?? -1);
+    const css = (argb: number | undefined) => cssColorFromArgb(argb ?? 0);
+    const item = only(store);
+    expect(item.color).toBeUndefined();
+    expect(item.lineColor).toBeUndefined();
+    expect(shapeFillColor(item)).toBe(css(style?.fill.color?.resolved?.argb));
+    expect(shapeOutlineColor(item)).toBe(css(style?.line.color?.resolved?.argb));
+    expect(shapeOutlineWeight(item)).toBe(style?.line.widthPt);
+  });
+
+  it('keeps the style paint unstated through a move, and a fill change undone', async () => {
+    const { wb, store, history } = await session();
+    plain(store, history);
+
+    updateSessionIllustration(store, 's1', { x: 300, y: 200 }, history, wb);
+    expect(wb.listShapes(0)[0]).toMatchObject({ fill: null, line: null });
+
+    applySessionShapeFill(store, only(store), '#00ff00', history, wb);
+    applySessionShapeOutlineWeight(store, only(store), 3, history, wb);
+    expect(listShapes(wb, 0)[0]).toMatchObject({
+      fillKind: ShapePaint.Solid,
+      fillRgb: 0x00ff00,
+      lineKind: ShapePaint.Unset,
+      lineWidthEmu: 38100,
+    });
+    history.undo();
+    history.undo();
+    expect(wb.listShapes(0)[0]).toMatchObject({ fill: null, line: null });
+  });
+
+  it('draws a new text box with the white fill and grey outline the engine gives it', async () => {
+    const { wb, store } = await session();
+    createRibbonTextBoxFromSelection(store, range);
+
+    expect(listShapes(wb, 0)[0]).toMatchObject({
+      fillKind: ShapePaint.Solid,
+      fillRgb: 0xffffff,
+      lineKind: ShapePaint.Solid,
+      lineRgb: 0xbcbcbc,
+    });
+    expect(only(store)).toMatchObject({ textBox: true, color: '#ffffff', lineColor: '#bcbcbc' });
+  });
+});
+
+describe('text frame of a re-inserted shape', () => {
+  it('keeps the anchor, alignment, insets, size and colour of the text', async () => {
+    const { wb } = await session();
+    const objectId = wb.insertShape(0, {
+      presetGeometry: 'rect',
+      text: 'note',
+      anchor: { widthEmu: 952500, heightEmu: 476250 },
+      textAnchor: ShapeTextAnchor.Center,
+      textAlign: ShapeTextAlign.Right,
+      textInsetLeftPt: 1,
+      textInsetTopPt: 2,
+      textInsetRightPt: 3,
+      textInsetBottomPt: 4,
+      fontSizePt: 18,
+      fontColor: '#336699',
+    });
+    if (objectId === null) throw new Error('no shape');
+
+    const input = captureShapeInput(wb, 0, objectId);
+    if (!input) throw new Error('no input');
+    const copyId = wb.insertShape(0, input);
+    const copy = wb.listShapes(0).find((shape) => shape.objectId === copyId);
+
+    expect(copy).toMatchObject({
+      textAnchor: ShapeTextAnchor.Center,
+      textAlign: ShapeTextAlign.Right,
+      textInsetLeftPt: 1,
+      textInsetTopPt: 2,
+      textInsetRightPt: 3,
+      textInsetBottomPt: 4,
+      fontSizePt: 18,
+    });
+    expect((copy?.fontColor?.resolved?.argb ?? 0) & 0xffffff).toBe(0x336699);
+  });
+});
+
+describe('text style and frame a shape draws', () => {
+  it('reads the text frame and text style the engine gives a new shape and text box', async () => {
+    const { wb, store } = await session();
+    createSessionShape(store, range, { id: 'r', shape: 'rectangle', x: 40, y: 40, w: 90, h: 50 });
+    createRibbonTextBoxFromSelection(store, range);
+
+    const [rect, box] = wb.listShapes(0);
+    const [rectItem, boxItem] = shapesOf(store);
+    expect(rectItem).toMatchObject({ textAnchor: 't', textAlign: 'l' });
+    expect(boxItem).toMatchObject({ textAnchor: 't' });
+    expect(boxItem?.textAlign).toBeUndefined();
+    for (const [shape, item] of [
+      [rect, rectItem],
+      [box, boxItem],
+    ] as const) {
+      const style = wb.shapeEffectiveStyle(0, shape?.objectId ?? -1);
+      expect(item?.nativeTextStyle).toMatchObject({
+        color: { css: cssColorFromArgb(style?.fontColor.resolved?.argb ?? 0) },
+        sizePt: 11,
+        scheme: 'minor',
+      });
+    }
+    expect(rectItem?.nativeTextStyle?.color.css).toBe('#ffffff');
+    expect(boxItem?.nativeTextStyle?.color.css).toBe('#000000');
+  });
+
+  it('reads the text frame a loaded shape states, and the size and colour it draws', async () => {
+    const { store } = await session((wb) => {
+      wb.insertShape(0, {
+        presetGeometry: 'rect',
+        text: 'note',
+        anchor: { widthEmu: 952500, heightEmu: 476250 },
+        textAnchor: ShapeTextAnchor.Bottom,
+        textAlign: ShapeTextAlign.Center,
+        textInsetLeftPt: 1,
+        textInsetTopPt: 2,
+        textInsetRightPt: 3,
+        textInsetBottomPt: 4,
+        fontSizePt: 18,
+        fontColor: '#336699',
+      });
+    });
+
+    expect(only(store)).toMatchObject({
+      textAnchor: 'b',
+      textAlign: 'ctr',
+      textInsetLeftPt: 1,
+      textInsetTopPt: 2,
+      textInsetRightPt: 3,
+      textInsetBottomPt: 4,
+      nativeTextStyle: { color: { css: '#336699' }, sizePt: 18, scheme: 'minor' },
+    });
+  });
+
+  it('writes the text frame back only when it changes, and clears it when unset', async () => {
+    const { wb, store, history } = await session();
+    createSessionShape(store, range, { id: 'r', shape: 'rectangle', x: 40, y: 40, w: 90, h: 50 });
+    const update = vi.spyOn(wb, 'updateShape');
+
+    updateSessionIllustration(store, 'r', { x: 200, text: 'moved' }, history, wb);
+    const moved = update.mock.calls.at(-1)?.[2] ?? {};
+    for (const key of ['textAnchor', 'textAlign', 'textInsetLeftPt', 'fontSizePt', 'fontColor']) {
+      expect(moved).not.toHaveProperty(key);
+    }
+
+    updateSessionIllustration(store, 'r', { textAnchor: 'ctr', textInsetTopPt: 9 }, history, wb);
+    expect(update.mock.calls.at(-1)?.[2]).toMatchObject({
+      textAnchor: ShapeTextAnchor.Center,
+      textInsetTopPt: 9,
+    });
+    expect(wb.listShapes(0)[0]).toMatchObject({
+      textAnchor: ShapeTextAnchor.Center,
+      textAlign: ShapeTextAlign.Left,
+      textInsetTopPt: 9,
+    });
+
+    updateSessionIllustration(store, 'r', { textAlign: undefined }, history, wb);
+    expect(update.mock.calls.at(-1)?.[2]).toEqual({ textAlign: null });
+    expect(wb.listShapes(0)[0]?.textAlign).toBeNull();
   });
 });

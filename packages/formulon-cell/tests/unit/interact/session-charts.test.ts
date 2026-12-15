@@ -2327,7 +2327,7 @@ describe('attachSessionCharts', () => {
     if (!copy) throw new Error('chart was not duplicated');
     expect(copy.nativeObjectId).not.toBe(chart.nativeObjectId);
     expect((document.activeElement as HTMLElement | null)?.dataset.chartId).toBe(copy.id);
-    expect(store.getState().ui.selectedObject).toEqual({ id: copy.id, name: 'グラフ 2' });
+    expect(store.getState().ui.selectedObject).toEqual({ id: copy.id, name: 'Chart 2' });
     expect(history.undo()).toBe(true);
     expect(store.getState().charts.charts.map((entry) => entry.id)).toEqual([chart.id]);
     // Undo takes the focused copy away; the keyboard goes back to the sheet.
@@ -2344,7 +2344,7 @@ describe('attachSessionCharts', () => {
     mutators.setSelectedObject(store, { id: chart.id, name: '' });
     expect(panel().classList.contains('fc-chart--selected')).toBe(true);
     expect(document.activeElement).toBe(panel());
-    expect(store.getState().ui.selectedObject).toEqual({ id: chart.id, name: 'グラフ 1' });
+    expect(store.getState().ui.selectedObject).toEqual({ id: chart.id, name: 'Chart 1' });
 
     handle.detach();
   });
@@ -2482,7 +2482,7 @@ describe('attachSessionCharts', () => {
     expect(event.defaultPrevented).toBe(true);
     expect(hostMenu).not.toHaveBeenCalled();
     expect(objectMenu()?.style.display).toBe('block');
-    expect(objectMenu()?.getAttribute('aria-label')).toBe('グラフ 1');
+    expect(objectMenu()?.getAttribute('aria-label')).toBe('Chart 1');
     expect(menuItems()).toEqual([
       { id: 'changeChartType', label: 'Change Chart Type...', disabled: false },
       { id: 'selectData', label: 'Select Data...', disabled: false },
@@ -2490,7 +2490,7 @@ describe('attachSessionCharts', () => {
       { id: 'sendToBack', label: 'Send to Back', disabled: true },
       { id: 'formatChartArea', label: 'Format Chart Area...', disabled: false },
     ]);
-    expect(store.getState().ui.selectedObject?.name).toBe('グラフ 1');
+    expect(store.getState().ui.selectedObject?.name).toBe('Chart 1');
     expect(document.activeElement?.textContent).toBe('Change Chart Type...');
 
     objectMenu()?.querySelector<HTMLButtonElement>('[data-fc-action="bringToFront"]')?.click();
@@ -2543,7 +2543,7 @@ describe('attachSessionCharts', () => {
     firePointer(panel(), 'pointerdown');
     expect(store.getState().ui.selectedObject).toEqual({
       id: panel().dataset.chartId,
-      name: 'グラフ 1',
+      name: 'Chart 1',
     });
     firePointer(host, 'pointerdown');
     expect(store.getState().ui.selectedObject).toBeNull();

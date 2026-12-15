@@ -13,13 +13,15 @@ import {
   updateSessionIllustration,
 } from './session-illustration.js';
 
-/** The fill of a shape that has not been given one: accent 1 of the default theme. */
+/** The fill of a shape that has not been given one and has no engine style to read: accent 1 of
+ *  the default theme. */
 export const DEFAULT_SHAPE_COLOR = '#156082';
 
-/** The outline of a filled shape that has not been given one, as the spreadsheet draws it. */
+/** The outline of a filled shape that has not been given one and has no engine style to read. */
 export const DEFAULT_SHAPE_OUTLINE_COLOR = '#042433';
 
-/** The outline weight of a new shape, in points. */
+/** The outline weight of a shape that has not been given one and has no engine style to read, in
+ *  points. */
 export const DEFAULT_SHAPE_LINE_WIDTH = 1.5;
 
 /** The heaviest outline the spreadsheet accepts, in points. */
@@ -89,7 +91,9 @@ export const cornerAdjForRadius = (px: number, w: number, h: number): number =>
 
 /** The fill colour of a shape, or null for No Fill. */
 export const shapeFillColor = (item: SessionIllustration): string | null =>
-  shapeHasFill(item) && item.opacity !== 0 ? (item.color ?? DEFAULT_SHAPE_COLOR) : null;
+  shapeHasFill(item) && item.opacity !== 0
+    ? (item.color ?? item.nativeFillStyle?.css ?? DEFAULT_SHAPE_COLOR)
+    : null;
 
 /** Whether the shape has No Outline. A zero weight also reads as off. */
 const shapeOutlineHidden = (item: SessionIllustration): boolean =>
@@ -100,7 +104,9 @@ const shapeOutlineHidden = (item: SessionIllustration): boolean =>
 export const shapeOutlineColor = (item: SessionIllustration): string | null => {
   if (shapeOutlineHidden(item)) return null;
   if (item.lineColor) return item.lineColor;
-  return shapeHasFill(item) ? DEFAULT_SHAPE_OUTLINE_COLOR : (item.color ?? DEFAULT_SHAPE_COLOR);
+  if (!shapeHasFill(item) && item.color) return item.color;
+  if (item.nativeLineStyle) return item.nativeLineStyle.css;
+  return shapeHasFill(item) ? DEFAULT_SHAPE_OUTLINE_COLOR : DEFAULT_SHAPE_COLOR;
 };
 
 /** The outline weight of a shape in points, or null for No Outline. */
@@ -109,7 +115,7 @@ export const shapeOutlineWeight = (item: SessionIllustration): number | null =>
 
 /** The outline weight in points, kept while the outline is off. */
 export const shapeStoredWeight = (item: SessionIllustration): number =>
-  item.lineWidth || DEFAULT_SHAPE_LINE_WIDTH;
+  item.lineWidth || item.nativeLineStyle?.widthPt || DEFAULT_SHAPE_LINE_WIDTH;
 
 /** The dash style of a shape's outline. */
 export const shapeOutlineDash = (item: SessionIllustration): SessionShapeLineDash =>

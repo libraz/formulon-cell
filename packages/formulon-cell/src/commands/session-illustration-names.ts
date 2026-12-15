@@ -1,4 +1,5 @@
-/** Numbered default names and new-name allocation for pictures, shapes and text boxes. */
+/** Names of pictures, shapes and text boxes that no engine object names: the engine names every
+ *  drawing it holds, so these serve only session-only drawings (an engine without drawings). */
 
 import type { Strings } from '../i18n/strings.js';
 import type { SessionIllustration, SessionShapeKind } from '../store/store.js';
@@ -57,23 +58,3 @@ export const illustrationName = (
   item: SessionIllustration,
   names: IllustrationNameTemplates,
 ): string => item.name ?? defaultIllustrationName(illustrations, item, names);
-
-/** The name a new drawing takes: one past the highest number its kind's
- *  template already shows on the sheet. */
-export const newIllustrationName = (
-  illustrations: readonly SessionIllustration[],
-  item: NamedKind,
-  names: IllustrationNameTemplates,
-): string => {
-  const template = nameTemplate(item, names);
-  const [head = '', tail = ''] = template.split('{n}');
-  let highest = 0;
-  for (const entry of illustrations) {
-    if (entry.sheet !== item.sheet) continue;
-    const name = illustrationName(illustrations, entry, names);
-    if (!name.startsWith(head) || !name.endsWith(tail)) continue;
-    const digits = name.slice(head.length, name.length - tail.length);
-    if (/^\d+$/.test(digits)) highest = Math.max(highest, Number(digits));
-  }
-  return template.replace('{n}', String(highest + 1));
-};

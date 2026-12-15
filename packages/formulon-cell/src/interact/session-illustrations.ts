@@ -1,3 +1,4 @@
+import { FontScheme } from '@libraz/formulon';
 import type { History } from '../commands/history.js';
 import type {
   IllustrationMutationAuthorization,
@@ -36,7 +37,7 @@ import { lineEndsOf } from '../engine/line-style.js';
 import { DEFAULT_ILLUSTRATION_FRAME } from '../engine/shapes-sync.js';
 import { argbFromCssColor, cssColorFromArgb } from '../engine/theme-color.js';
 import type { WorkbookHandle } from '../engine/workbook-handle.js';
-import { minorThemeFontFace } from '../engine/workbook-handle-styles.js';
+import { themeFontFace } from '../engine/workbook-handle-styles.js';
 import { defaultStrings, type Strings } from '../i18n/strings.js';
 import type { SessionIllustration, SessionLineEnd, SpreadsheetStore } from '../store/store.js';
 import type { State } from '../store/types.js';
@@ -274,28 +275,73 @@ const textColorOn = (fill: string | null): string => {
   return 0.299 * r + 0.587 * g + 0.114 * b < 140 ? '#fff' : '#000';
 };
 
-/** A new shape's text is 11 pt, inset from the top-left corner, as the spreadsheet sets it. */
-const SHAPE_TEXT_SIZE = fontPointsToCssPx(11);
-const SHAPE_TEXT_INSET_X = 6;
-const SHAPE_TEXT_INSET_Y = 4;
+/** The size a shape's text is drawn at when the engine reads no style for it. */
+const SHAPE_TEXT_FALLBACK_PT = 11;
 const SHAPE_TEXT_LINE_HEIGHT = 1.2;
 
-/** The text face and colour a shape takes from the workbook theme: its minor
- *  font, and the light-1 colour (dark-1 in a text box). Unset where the theme is not reachable. */
+/** The insets a shape's text takes where the shape states none, in points. */
+const SHAPE_TEXT_INSET_PT = { left: 7.2, top: 3.6, right: 7.2, bottom: 3.6 } as const;
+
+/** The face, colour and size of a shape's text: the style the engine reads for it, its face from
+ *  the theme font it names. Without one, the theme's minor font and light-1 colour (dark-1 in a
+ *  text box) at 11 pt. Face and colour are unset where the theme is not reachable. */
 interface ShapeTextTheme {
   family?: string;
   color?: string;
+  sizePx: number;
 }
 
 const shapeTextTheme = (wb: WorkbookHandle | null, item: SessionIllustration): ShapeTextTheme => {
-  const theme = wb?.getWorkbookTheme();
-  const color = theme?.colors[item.textBox ? 0 : 1];
-  const family = wb ? minorThemeFontFace(wb) : undefined;
+  const style = item.nativeTextStyle;
+  const scheme = style?.scheme === 'major' ? FontScheme.Major : FontScheme.Minor;
+  const family = wb ? themeFontFace(wb, scheme) : undefined;
+  if (style) {
+    return {
+      ...(family ? { family } : {}),
+      color: style.color.css,
+      sizePx: fontPointsToCssPx(style.sizePt),
+    };
+  }
+  const color = wb?.getWorkbookTheme()?.colors[item.textBox ? 0 : 1];
   return {
     ...(family ? { family } : {}),
     ...(color !== undefined ? { color: cssColorFromArgb(color) } : {}),
+    sizePx: fontPointsToCssPx(SHAPE_TEXT_FALLBACK_PT),
   };
 };
+
+/** The shape's text insets in pixels. */
+const shapeTextInsets = (item: SessionIllustration) => ({
+  left: (item.textInsetLeftPt ?? SHAPE_TEXT_INSET_PT.left) * PX_PER_PT,
+  top: (item.textInsetTopPt ?? SHAPE_TEXT_INSET_PT.top) * PX_PER_PT,
+  right: (item.textInsetRightPt ?? SHAPE_TEXT_INSET_PT.right) * PX_PER_PT,
+  bottom: (item.textInsetBottomPt ?? SHAPE_TEXT_INSET_PT.bottom) * PX_PER_PT,
+});
+
+/** Where the text block sits across the lines: at the start, middle or end of the frame. The
+ *  justified and distributed anchors spread lines the overlay does not wrap; they draw at the top. */
+const TEXT_ANCHOR_PLACE: Record<NonNullable<SessionIllustration['textAnchor']>, 0 | 0.5 | 1> = {
+  t: 0,
+  ctr: 0.5,
+  b: 1,
+  just: 0,
+  dist: 0,
+};
+
+/** Where each line sits along itself. A justified line ends a paragraph the overlay does not
+ *  wrap, so it draws at the start as the spreadsheet does; a distributed one draws at the start. */
+const TEXT_ALIGN_PLACE: Record<NonNullable<SessionIllustration['textAlign']>, 0 | 0.5 | 1> = {
+  l: 0,
+  ctr: 0.5,
+  r: 1,
+  just: 0,
+  justLow: 0,
+  dist: 0,
+  thaiDist: 0,
+};
+
+const TEXT_ANCHOR_SVG = { 0: 'start', 0.5: 'middle', 1: 'end' } as const;
+const TEXT_ALIGN_CSS = { 0: 'left', 0.5: 'center', 1: 'right' } as const;
 
 /** How each vertical text direction lays its lines out: a quarter turn of the whole text, or a
  *  vertical writing mode whose lines stack right to left (`rl`) or left to right (`lr`). */
@@ -312,7 +358,59 @@ const TEXT_FLOWS: Partial<Record<NonNullable<SessionIllustration['textVert']>, T
   wordArtVertRtl: { mode: 'vertical-rl', orientation: 'upright' },
 };
 
-/** Top-left the shape's text lines in its `w` x `h` box, clipped to it. */
+type TextInsets = { left: number; top: number; right: number; bottom: number };
+
+/** The frame a shape's text is laid out in, shared by the drawing and the editor. A quarter turn
+ *  lays the text out in the box turned on its side, its insets turned with it. */
+interface ShapeTextFrame {
+  turn: 0 | 90 | -90;
+  mode: Extract<TextFlow, { mode: string }> | null;
+  boxW: number;
+  boxH: number;
+  pad: TextInsets;
+  align: 0 | 0.5 | 1;
+  step: number;
+  /** The inset on the edge the lines stack from (the top, or a vertical mode's right or left)
+   *  that places a block of `lines` lines by the anchor. */
+  lead: (lines: number) => number;
+}
+
+const shapeTextFrame = (
+  item: SessionIllustration,
+  w: number,
+  h: number,
+  sizePx: number,
+): ShapeTextFrame => {
+  const flow = item.textVert ? TEXT_FLOWS[item.textVert] : undefined;
+  const turn = flow && 'turn' in flow ? flow.turn : 0;
+  const mode = flow && 'mode' in flow ? flow : null;
+  const [boxW, boxH] = turn === 0 ? [w, h] : [h, w];
+  const inset = shapeTextInsets(item);
+  const pad =
+    turn === 90
+      ? { left: inset.top, top: inset.right, right: inset.bottom, bottom: inset.left }
+      : turn === -90
+        ? { left: inset.bottom, top: inset.left, right: inset.top, bottom: inset.right }
+        : inset;
+  const anchor = TEXT_ANCHOR_PLACE[item.textAnchor ?? 't'];
+  const step = sizePx * SHAPE_TEXT_LINE_HEIGHT;
+  const [start, across] = !mode
+    ? [pad.top, boxH - pad.top - pad.bottom]
+    : [mode.mode === 'vertical-rl' ? pad.right : pad.left, boxW - pad.left - pad.right];
+  return {
+    turn,
+    mode,
+    boxW,
+    boxH,
+    pad,
+    align: TEXT_ALIGN_PLACE[item.textAlign ?? 'l'],
+    step,
+    lead: (lines) => start + anchor * (across - lines * step),
+  };
+};
+
+/** Lay the shape's text lines out in its `w` x `h` box by its anchor, alignment and insets,
+ *  clipped to the box. */
 const drawShapeText = (
   svg: SVGSVGElement,
   item: SessionIllustration,
@@ -322,12 +420,12 @@ const drawShapeText = (
 ) => {
   if (!item.text || item.shape === 'line' || item.shape === 'arrow') return;
   const lines = item.text.split('\n');
-  const step = SHAPE_TEXT_SIZE * SHAPE_TEXT_LINE_HEIGHT;
-  const flow = item.textVert ? TEXT_FLOWS[item.textVert] : undefined;
-  const turn = flow && 'turn' in flow ? flow.turn : 0;
-  const mode = flow && 'mode' in flow ? flow : null;
-  // A quarter turn lays the text out in the box turned on its side.
-  const [boxW, boxH] = turn === 0 ? [w, h] : [h, w];
+  const { turn, mode, boxW, boxH, pad, align, step, lead } = shapeTextFrame(
+    item,
+    w,
+    h,
+    theme.sizePx,
+  );
   const host =
     turn === 0
       ? svg
@@ -335,26 +433,31 @@ const drawShapeText = (
           transform: turn === 90 ? `translate(${w} 0) rotate(90)` : `translate(0 ${h}) rotate(-90)`,
         });
   const clip = appendSvg(host, 'svg', { x: 0, y: 0, width: boxW, height: boxH });
-  const left = mode?.mode === 'vertical-rl' ? boxW - SHAPE_TEXT_INSET_X : SHAPE_TEXT_INSET_X;
   const text = appendSvg(clip, 'text', {
-    x: left,
-    y: SHAPE_TEXT_INSET_Y,
-    'dominant-baseline': mode ? 'central' : 'hanging',
-    'font-size': SHAPE_TEXT_SIZE,
+    // Each line's glyphs sit centred in its line box, as the editor's textarea sets them.
+    'dominant-baseline': 'central',
+    'text-anchor': TEXT_ANCHOR_SVG[align],
+    'font-size': theme.sizePx,
     ...(theme.family ? { 'font-family': theme.family } : {}),
     fill: theme.color ?? textColorOn(shapeFillColor(item)),
     ...(mode ? { 'writing-mode': mode.mode, 'text-orientation': mode.orientation } : {}),
   });
-  // A vertical line is a column: the next one sits beside it, on the side the mode flows to.
-  const columnStep = mode?.mode === 'vertical-rl' ? -step : step;
+  if (mode) {
+    // Lines are columns stacked from the right (`rl`) or left (`lr`), where the anchor's top is;
+    // the alignment runs down each column.
+    const rl = mode.mode === 'vertical-rl';
+    const first = rl ? boxW - lead(lines.length) - step / 2 : lead(lines.length) + step / 2;
+    const y = pad.top + align * (boxH - pad.top - pad.bottom);
+    for (const [index, line] of lines.entries()) {
+      const span = appendSvg(text, 'tspan', { x: first + (rl ? -index : index) * step, y });
+      span.textContent = line;
+    }
+    return;
+  }
+  const x = pad.left + align * (boxW - pad.left - pad.right);
+  const middle = lead(lines.length) + step / 2;
   for (const [index, line] of lines.entries()) {
-    const span = appendSvg(
-      text,
-      'tspan',
-      mode
-        ? { x: left + index * columnStep, y: SHAPE_TEXT_INSET_Y }
-        : { x: SHAPE_TEXT_INSET_X, dy: index === 0 ? 0 : step },
-    );
+    const span = appendSvg(text, 'tspan', index === 0 ? { x, y: middle } : { x, dy: step });
     span.textContent = line;
   }
 };
@@ -500,7 +603,7 @@ export function attachSessionIllustrations(deps: {
     );
   };
 
-  /** Open the shape's text for editing in place, the caret at the top-left corner. */
+  /** Open the shape's text for editing in place, inset and aligned as it is drawn. */
   const editText = (item: SessionIllustration, panel: HTMLElement): void => {
     if (!shapeStyleEditable(item) || item.shape === 'line' || item.shape === 'arrow') return;
     if (panel.querySelector('textarea')) return;
@@ -509,13 +612,58 @@ export function attachSessionIllustrations(deps: {
     editor.setAttribute('aria-label', objectName(store.getState(), item, labels));
     editor.value = item.text ?? '';
     const textTheme = shapeTextTheme(getWb(), item);
+    // The editor takes the drawing's own box, unzoomed, and is zoomed and turned as it is.
+    const placement = renderedPosition(store, item);
+    const scale = item.nativeAnchor ? viewportZoom(store) : 1;
+    const [w, h] = [placement.w / scale, placement.h / scale];
+    const frame = shapeTextFrame(item, w, h, textTheme.sizePx);
+    const turn =
+      frame.turn === 90
+        ? ` translate(${w}px,0px) rotate(90deg)`
+        : frame.turn === -90
+          ? ` translate(0px,${h}px) rotate(-90deg)`
+          : '';
     editor.style.cssText =
-      'position:absolute;inset:0;box-sizing:border-box;margin:0;border:0;' +
+      'position:absolute;left:0;top:0;box-sizing:border-box;margin:0;border:0;' +
       'outline:0;resize:none;overflow:hidden;background:transparent;font:inherit;' +
-      `padding:${SHAPE_TEXT_INSET_Y}px ${SHAPE_TEXT_INSET_X}px;` +
-      `font-size:${SHAPE_TEXT_SIZE}px;line-height:${SHAPE_TEXT_LINE_HEIGHT};text-align:left;` +
+      'transform-origin:0 0;' +
+      `font-size:${textTheme.sizePx}px;line-height:${SHAPE_TEXT_LINE_HEIGHT};` +
+      `text-align:${TEXT_ALIGN_CSS[frame.align]};` +
+      (frame.mode
+        ? `writing-mode:${frame.mode.mode};text-orientation:${frame.mode.orientation};`
+        : '') +
       (textTheme.family ? `font-family:${textTheme.family};` : '') +
       `color:${textTheme.color ?? textColorOn(shapeFillColor(item))};`;
+    // The lines stack from the top, or a vertical mode's right or left edge, placed by the
+    // anchor as lines come and go. Text taller than the box grows the editor past the box edges
+    // the drawing overflows, so the first line stays where it is drawn.
+    const rl = frame.mode?.mode === 'vertical-rl';
+    const [leadEdge, endEdge] = !frame.mode
+      ? (['top', 'bottom'] as const)
+      : rl
+        ? (['right', 'left'] as const)
+        : (['left', 'right'] as const);
+    const span = frame.mode ? frame.boxW : frame.boxH;
+    const placeLines = (): void => {
+      const lines = editor.value.split('\n').length;
+      const lead = frame.lead(lines);
+      const begin = Math.min(0, lead);
+      const end = Math.max(span, lead + lines * frame.step + frame.pad[endEdge]);
+      const shift = rl ? span - end : begin;
+      const [dx, dy] = frame.mode ? [shift, 0] : [0, shift];
+      const move = shift === 0 ? '' : ` translate(${dx}px,${dy}px)`;
+      editor.style.width = `${frame.mode ? end - begin : frame.boxW}px`;
+      editor.style.height = `${frame.mode ? frame.boxH : end - begin}px`;
+      editor.style.transform = `scale(${scale})${turn}${move}`;
+      for (const edge of ['left', 'top', 'right', 'bottom'] as const) {
+        editor.style.setProperty(
+          `padding-${edge}`,
+          `${edge === leadEdge ? lead - begin : frame.pad[edge]}px`,
+        );
+      }
+    };
+    placeLines();
+    editor.addEventListener('input', placeLines);
     panel.querySelector('svg text')?.remove();
     let done = false;
     const finish = (): void => {

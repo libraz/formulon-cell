@@ -60,7 +60,7 @@ export const PICTURE_MEMBERS = {
 } as const satisfies MemberSpec<HandleContext<EnginePicture>>;
 
 export const SHAPE_MEMBERS = {
-  read: ['getProperties', 'snapshot'],
+  read: ['getProperties', 'getEffectiveStyle', 'snapshot'],
   change: { drawing: ['setZOrder'] },
 } as const satisfies MemberSpec<HandleContext<EngineShape>>;
 
@@ -139,6 +139,7 @@ type DrawingMemberName =
   | (typeof DRAWING_MEMBERS.read)[number]
   | (typeof DRAWING_MEMBERS.change.drawing)[number];
 type KindMemberName = 'getProperties' | 'setZOrder';
+type ShapeMemberName = KindMemberName | 'getEffectiveStyle' | 'snapshot';
 
 export interface Drawing extends Pick<EngineDrawing, DrawingMemberName> {
   /** The sheet whose drawing holds the object. */
@@ -147,7 +148,7 @@ export interface Drawing extends Pick<EngineDrawing, DrawingMemberName> {
 export interface Picture extends Pick<EnginePicture, KindMemberName | 'snapshot'> {
   update: EnginePicture['update'];
 }
-export interface Shape extends Pick<EngineShape, KindMemberName | 'snapshot'> {
+export interface Shape extends Pick<EngineShape, ShapeMemberName> {
   update: EngineShape['update'];
 }
 export interface Slicer extends Pick<EngineSlicer, KindMemberName> {

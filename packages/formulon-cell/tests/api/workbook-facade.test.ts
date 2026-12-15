@@ -452,3 +452,18 @@ describe('pivot', () => {
     expect(wb.sheet(0).listPivots()).toEqual([]);
   });
 });
+
+describe('shape effective style', () => {
+  it('reads what a shape draws through its handle', async () => {
+    const wb = await createWorkbook();
+    const shape = wb
+      .sheet(0)
+      .addShape({ presetGeometry: 'rect', anchor: { widthEmu: 952500, heightEmu: 476250 } });
+    expect(shape.getProperties()).toMatchObject({ fill: null, line: null });
+    const style = shape.getEffectiveStyle();
+    expect(style?.fill.none).toBe(false);
+    expect(style?.fill.color?.resolved).not.toBeNull();
+    expect(style?.line.widthPt).toBeGreaterThan(0);
+    expect(style?.fontSizePt).toBe(11);
+  });
+});

@@ -70,6 +70,7 @@ export function projectChart(
     sheet,
     nativeObjectId: object.objectId,
     nativeAnchor: drawingAnchorOf(object),
+    ...(object.name ? { name: object.name } : {}),
     data: engineData ? chartDataFromEngine(engineData) : EMPTY_DATA,
   };
   if (!info) {

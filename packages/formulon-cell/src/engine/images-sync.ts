@@ -192,12 +192,21 @@ export function persistentImageFromState(item: SessionIllustration): PersistedSe
     : null;
 }
 
+/** Drawing object `objectId` of `sheet` as the engine holds it, with the name it gave it. */
+export function nativeDrawingObject(
+  wb: WorkbookHandle,
+  sheet: number,
+  objectId: number,
+): EngineDrawingObject | null {
+  return wb.listDrawingObjects(sheet).find((candidate) => candidate.objectId === objectId) ?? null;
+}
+
 export function nativeImageAnchor(
   wb: WorkbookHandle,
   sheet: number,
   objectId: number,
 ): EngineDrawingAnchor | null {
-  const object = wb.listDrawingObjects(sheet).find((candidate) => candidate.objectId === objectId);
+  const object = nativeDrawingObject(wb, sheet, objectId);
   return object ? drawingAnchorOf(object) : null;
 }
 

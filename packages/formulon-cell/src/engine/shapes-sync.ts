@@ -4,6 +4,9 @@ import {
   AnchorKind,
   ColorKind,
   DrawingObjectKind,
+  FontScheme,
+  ShapeTextAlign,
+  ShapeTextAnchor,
   ShapeTextVert,
 } from '@libraz/formulon';
 import {
@@ -16,10 +19,13 @@ import {
 } from '../commands/shape-format.js';
 import { writeDrawingOrder } from '../store/drawing-order.js';
 import type {
+  SessionFontScheme,
   SessionIllustration,
   SessionLineEnd,
   SessionNativeColor,
   SessionShapeKind,
+  SessionTextAlign,
+  SessionTextAnchor,
   SessionTextVert,
   SpreadsheetStore,
   State,
@@ -134,7 +140,8 @@ const anchorInput = (anchor: EngineDrawingAnchor) => ({
   anchor: placementForAnchor(undefined, anchor),
 });
 
-/** The fill and outline fields that write `item`'s paint. */
+/** The fill and outline fields that write `item`'s paint. A fill or outline colour the item does
+ *  not set is left out, so the shape draws its style's. */
 const paintInput = (item: SessionIllustration): Pick<EngineShapeInput, 'fill' | 'line'> => {
   const input: { -readonly [K in 'fill' | 'line']?: EngineShapeInput[K] } = {};
   // A paint the cell cannot state is never written: a colour sent for it replaces it.
@@ -142,9 +149,12 @@ const paintInput = (item: SessionIllustration): Pick<EngineShapeInput, 'fill' | 
     const color = hexOf(shapeFillColor(item) ?? undefined);
     const transparencyPct = Math.round((1 - (item.opacity ?? 1)) * 100);
     if (item.opacity === 0 || shapeFillColor(item) === null) input.fill = { none: true };
-    else {
+    else if (item.color !== undefined || transparencyPct > 0) {
       input.fill = {
-        color: colorInput(color ?? (hexOf(DEFAULT_SHAPE_COLOR) as string), item.nativeFill),
+        color: colorInput(
+          color ?? (hexOf(DEFAULT_SHAPE_COLOR) as string),
+          item.nativeFill ?? item.nativeFillStyle,
+        ),
         ...(transparencyPct > 0 ? { transparencyPct } : {}),
       };
     }
@@ -157,10 +167,15 @@ const paintInput = (item: SessionIllustration): Pick<EngineShapeInput, 'fill' | 
     ...(ends.head ? { headEnd: engineLineEnd(ends.head) } : {}),
     ...(ends.tail ? { tailEnd: engineLineEnd(ends.tail) } : {}),
   };
+  // A line's own colour is its fill colour until an outline colour is set.
+  const statedOutline = item.lineColor ?? (shapeHasFill(item) ? undefined : item.color);
   if (item.nativeLineOther) {
     input.line = { widthPt: shapeStoredWeight(item), ...dashInput };
   } else if (weight === null || outline === null) {
     input.line = { none: true, widthPt: shapeStoredWeight(item), ...dashInput };
+  } else if (statedOutline === undefined) {
+    const own = { ...(item.lineWidth ? { widthPt: item.lineWidth } : {}), ...dashInput };
+    if (Object.keys(own).length > 0) input.line = own;
   } else {
     input.line = { color: colorInput(outline, item.nativeLine), widthPt: weight, ...dashInput };
   }
@@ -184,6 +199,72 @@ const TEXT_VERT_OF_ENGINE = new Map(
   ),
 );
 
+/** The engine's value of each text anchor and alignment. */
+const ENGINE_TEXT_ANCHOR: Record<SessionTextAnchor, ShapeTextAnchor> = {
+  t: ShapeTextAnchor.Top,
+  ctr: ShapeTextAnchor.Center,
+  b: ShapeTextAnchor.Bottom,
+  just: ShapeTextAnchor.Justify,
+  dist: ShapeTextAnchor.Distributed,
+};
+
+const ENGINE_TEXT_ALIGN: Record<SessionTextAlign, ShapeTextAlign> = {
+  l: ShapeTextAlign.Left,
+  ctr: ShapeTextAlign.Center,
+  r: ShapeTextAlign.Right,
+  just: ShapeTextAlign.Justify,
+  dist: ShapeTextAlign.Distributed,
+  justLow: ShapeTextAlign.JustifyLow,
+  thaiDist: ShapeTextAlign.ThaiDistributed,
+};
+
+const tokensOf = <T extends string, V>(map: Record<T, V>): Map<V, T> =>
+  new Map((Object.entries(map) as [T, V][]).map(([token, value]) => [value, token] as const));
+
+const TEXT_ANCHOR_OF_ENGINE = tokensOf(ENGINE_TEXT_ANCHOR);
+const TEXT_ALIGN_OF_ENGINE = tokensOf(ENGINE_TEXT_ALIGN);
+
+const FONT_SCHEME_OF_ENGINE: ReadonlyMap<FontScheme, SessionFontScheme> = new Map([
+  [FontScheme.Major, 'major'],
+  [FontScheme.Minor, 'minor'],
+  [FontScheme.None, 'none'],
+]);
+
+/** The text insets a shape states, keyed alike on the item and the engine shape. */
+const TEXT_INSET_KEYS = [
+  'textInsetLeftPt',
+  'textInsetTopPt',
+  'textInsetRightPt',
+  'textInsetBottomPt',
+] as const satisfies readonly (keyof SessionIllustration & keyof EngineShape)[];
+
+/** The text anchor, alignment and insets `shape` states. */
+const textFrameFromNative = (shape: EngineShape): Partial<SessionIllustration> => {
+  const item: Partial<SessionIllustration> = {};
+  const anchor =
+    shape.textAnchor === null ? undefined : TEXT_ANCHOR_OF_ENGINE.get(shape.textAnchor);
+  if (anchor !== undefined) item.textAnchor = anchor;
+  const align = shape.textAlign === null ? undefined : TEXT_ALIGN_OF_ENGINE.get(shape.textAlign);
+  if (align !== undefined) item.textAlign = align;
+  for (const key of TEXT_INSET_KEYS) {
+    const inset = shape[key];
+    if (inset !== null) item[key] = inset;
+  }
+  return item;
+};
+
+/** The text anchor, alignment and insets `item` states, as an insert spec. */
+const textFrameInput = (item: SessionIllustration): Partial<EngineShapeInput> => {
+  const input: { -readonly [K in keyof EngineShapeInput]?: EngineShapeInput[K] } = {};
+  if (item.textAnchor) input.textAnchor = ENGINE_TEXT_ANCHOR[item.textAnchor];
+  if (item.textAlign) input.textAlign = ENGINE_TEXT_ALIGN[item.textAlign];
+  for (const key of TEXT_INSET_KEYS) {
+    const inset = item[key];
+    if (inset !== undefined) input[key] = inset;
+  }
+  return input;
+};
+
 /** The guide of a rounded rectangle that holds its corner. */
 const CORNER_GUIDE = 'adj';
 
@@ -199,13 +280,85 @@ const unsaveable = (item: SessionIllustration): Partial<SessionIllustration> => 
 };
 
 /** `next` with a null for each optional member `prev` wrote and `next` leaves
- *  out, so the engine's merge removes it. */
+ *  out, so the engine's merge removes it. A colour or weight left out of a paint
+ *  that is not off goes back to the style's. */
 const clearDropped = <T extends object>(next: T, prev: T | null | undefined): T => {
-  const cleared: Record<string, null> = {};
-  for (const key of ['dash', 'transparencyPct', 'headEnd', 'tailEnd']) {
+  const cleared: Record<string, null | false> = {};
+  const keys = ['dash', 'transparencyPct', 'headEnd', 'tailEnd'];
+  if (!('none' in next)) keys.push('color', 'widthPt');
+  for (const key of keys) {
     if (prev && key in prev && !(key in next)) cleared[key] = null;
   }
+  if (prev && 'none' in prev && !('none' in next)) cleared.none = false;
   return { ...next, ...cleared };
+};
+
+type PaintReader = Pick<WorkbookHandle, 'resolveColorArgb' | 'shapeEffectiveStyle'>;
+
+/** The paint fields of `shape`: its own fill and outline and, where it states no colour, the one
+ *  its style draws; and the text style it draws. A paint the cell cannot state is drawn in the
+ *  colour the engine reads for it. */
+const paintFromNative = (
+  wb: PaintReader,
+  sheet: number,
+  shape: EngineShape,
+  hasFill: boolean,
+): Partial<SessionIllustration> => {
+  const item: Partial<SessionIllustration> = {};
+  const fill = paintOf(shape.fill);
+  const line = paintOf(shape.line);
+  const fillColor = shape.fill?.color;
+  const lineColor = shape.line?.color;
+  if ((fill === 'solid' || fill === 'other') && fillColor) {
+    const color = nativeColor(wb, fillColor);
+    item.color = color.css;
+    if (fill === 'solid' && keepsNativeColor(fillColor)) item.nativeFill = color;
+    const transparencyPct = drawnTransparencyPct(shape.fill);
+    if (transparencyPct > 0) item.opacity = (100 - transparencyPct) / 100;
+  } else if (fill === 'none') item.opacity = 0;
+  if (fill === 'other') item.nativeFillOther = true;
+  if (line === 'none') item.lineHidden = true;
+  else if ((line === 'solid' || line === 'other') && lineColor) {
+    const color = nativeColor(wb, lineColor);
+    item.lineColor = color.css;
+    if (line === 'solid' && keepsNativeColor(lineColor)) item.nativeLine = color;
+  }
+  if (line === 'other') item.nativeLineOther = true;
+  const width = shape.line?.widthPt ?? 0;
+  if (width > 0) item.lineWidth = width;
+  const dash = shape.line?.dash == null ? undefined : dashStyleOf(shape.line.dash);
+  if (dash !== undefined && dash !== 'solid') item.lineDash = dash;
+  const styledFill = hasFill && fill === 'unset';
+  const hasText = shape.kind !== DrawingObjectKind.Connector;
+  const style =
+    styledFill || line === 'unset' || hasText
+      ? wb.shapeEffectiveStyle(sheet, shape.objectId)
+      : null;
+  if (style && styledFill) {
+    if (style.fill.none) item.opacity = 0;
+    else if (style.fill.color) {
+      item.nativeFillStyle = nativeColor(wb, style.fill.color);
+      const transparencyPct = drawnTransparencyPct(style.fill);
+      if (transparencyPct > 0) item.opacity = (100 - transparencyPct) / 100;
+    }
+  }
+  if (style && line === 'unset') {
+    if (style.line.none) item.lineHidden = true;
+    else if (style.line.color) {
+      item.nativeLineStyle = {
+        ...nativeColor(wb, style.line.color),
+        widthPt: style.line.widthPt ?? 0,
+      };
+    }
+  }
+  if (style && hasText) {
+    item.nativeTextStyle = {
+      color: nativeColor(wb, style.fontColor),
+      sizePt: style.fontSizePt,
+      scheme: FONT_SCHEME_OF_ENGINE.get(style.fontScheme) ?? 'none',
+    };
+  }
+  return item;
 };
 
 /** The overlay for a shape of the file, or null for a hidden one, which stays
@@ -216,7 +369,7 @@ export function shapeFromNative(
   store: SpreadsheetStore,
   sheet: number,
   shape: EngineShape,
-  wb: Pick<WorkbookHandle, 'resolveColorArgb'>,
+  wb: PaintReader,
 ): SessionIllustration | null {
   if (shape.hidden) return null;
   // A custom geometry has no preset name.
@@ -253,30 +406,7 @@ export function shapeFromNative(
       lineDash: 'dash',
     };
   }
-  const fill = paintOf(shape.fill);
-  const line = paintOf(shape.line);
-  const fillColor = shape.fill?.color;
-  const lineColor = shape.line?.color;
-  // A paint the cell cannot state is drawn in the colour the engine reads for it.
-  if ((fill === 'solid' || fill === 'other') && fillColor) {
-    const color = nativeColor(wb, fillColor);
-    item.color = color.css;
-    if (fill === 'solid' && keepsNativeColor(fillColor)) item.nativeFill = color;
-    const transparencyPct = drawnTransparencyPct(shape.fill);
-    if (transparencyPct > 0) item.opacity = (100 - transparencyPct) / 100;
-  } else if (fill === 'none') item.opacity = 0;
-  if (fill === 'other') item.nativeFillOther = true;
-  if (line === 'none') item.lineHidden = true;
-  else if ((line === 'solid' || line === 'other') && lineColor) {
-    const color = nativeColor(wb, lineColor);
-    item.lineColor = color.css;
-    if (line === 'solid' && keepsNativeColor(lineColor)) item.nativeLine = color;
-  }
-  if (line === 'other') item.nativeLineOther = true;
-  const width = shape.line?.widthPt ?? 0;
-  if (width > 0) item.lineWidth = width;
-  const dash = shape.line?.dash == null ? undefined : dashStyleOf(shape.line.dash);
-  if (dash !== undefined && dash !== 'solid') item.lineDash = dash;
+  Object.assign(item, paintFromNative(wb, sheet, shape, !isLineKind(item.shape)));
   if (item.shape === 'line') {
     const head = lineEndOf(shape.line?.headEnd ?? null);
     const tail = lineEndOf(shape.line?.tailEnd ?? null);
@@ -292,9 +422,28 @@ export function shapeFromNative(
   }
   const vert = shape.textVert === null ? undefined : TEXT_VERT_OF_ENGINE.get(shape.textVert);
   if (vert !== undefined) item.textVert = vert;
+  Object.assign(item, textFrameFromNative(shape));
   if (shape.text) item.text = shape.text;
   return item;
 }
+
+/** The text-frame keys a shape states; a connector states none. */
+const TEXT_FRAME_KEYS = [
+  'textAnchor',
+  'textAlign',
+  'textInsetLeftPt',
+  'textInsetTopPt',
+  'textInsetRightPt',
+  'textInsetBottomPt',
+  'fontSizePt',
+  'fontColor',
+] as const satisfies readonly (keyof EngineShape & keyof EngineShapeInput)[];
+
+const textFrameOf = (shape: EngineShape): Partial<EngineShapeInput> => {
+  const frame: Record<string, unknown> = {};
+  for (const key of TEXT_FRAME_KEYS) if (shape[key] !== null) frame[key] = shape[key];
+  return frame as Partial<EngineShapeInput>;
+};
 
 /** A shape as an insert spec, or null when re-inserting it would lose paint
  *  or geometry the engine cannot take back. */
@@ -333,7 +482,7 @@ const shapeInputOf = (shape: EngineShape): EngineShapeInput | null => {
       : {}),
     hidden: shape.hidden,
     ...(shape.kind !== DrawingObjectKind.Connector
-      ? { text: shape.text, textBox: shape.textBox }
+      ? { text: shape.text, textBox: shape.textBox, ...textFrameOf(shape) }
       : {}),
     ...(fill === 'solid' && shape.fill?.color
       ? {
@@ -544,8 +693,23 @@ export class ShapeMirror {
       );
     if (objectId === null) return null;
     this.objectIds.set(item.id, objectId);
-    const tie = this.tie(item.sheet, objectId);
+    const shape = wb.listShapes(item.sheet).find((s) => s.objectId === objectId);
+    const tie = { ...tieTo(objectId, shape), ...(shape ? this.readBack(item, shape) : {}) };
     return item.nativeSource ? { ...tie, nativeSource: undefined } : tie;
+  }
+
+  /** What the engine gave a shape it inserted for `item`, where the item states nothing: its
+   *  name, its default text frame, and the paint and text style its style or a text box's
+   *  defaults draw. */
+  private readBack(item: SessionIllustration, shape: EngineShape): Partial<SessionIllustration> {
+    const read: Partial<SessionIllustration> = {
+      ...(shape.name ? { name: shape.name } : {}),
+      ...paintFromNative(this.handle, item.sheet, shape, shapeHasFill(item)),
+      ...(isLineKind(item.shape) ? {} : textFrameFromNative(shape)),
+    };
+    return Object.fromEntries(
+      Object.entries(read).filter(([key]) => item[key as keyof SessionIllustration] === undefined),
+    );
   }
 
   /** The insert spec of an item the engine does not hold yet. An item that
@@ -559,6 +723,7 @@ export class ShapeMirror {
       ...(item.textVert && !isLineKind(item.shape)
         ? { textVert: ENGINE_TEXT_VERT[item.textVert] }
         : {}),
+      ...(isLineKind(item.shape) ? {} : textFrameInput(item)),
       ...(item.name ? { name: item.name } : {}),
       ...(item.alt ? { description: item.alt } : {}),
       ...(item.rotationDeg !== undefined ? { rotationDeg: item.rotationDeg } : {}),
@@ -612,14 +777,25 @@ export class ShapeMirror {
       const oldPaint = paintInput(old);
       const same = (key: 'fill' | 'line'): boolean =>
         JSON.stringify(paint[key]) === JSON.stringify(oldPaint[key]);
-      if (!same('fill') && paint.fill) input.fill = clearDropped(paint.fill, oldPaint.fill);
-      if (!same('line') && paint.line) input.line = clearDropped(paint.line, oldPaint.line);
+      // A paint the item no longer states goes back to the style's.
+      if (!same('fill')) input.fill = paint.fill ? clearDropped(paint.fill, oldPaint.fill) : null;
+      if (!same('line')) input.line = paint.line ? clearDropped(paint.line, oldPaint.line) : null;
       if (item.shape !== old.shape) {
         input.presetGeometry = PRST_OF_KIND[item.shape as SessionShapeKind];
       }
       if (item.text !== old.text) input.text = item.text ?? '';
       if (item.textVert !== old.textVert) {
         input.textVert = item.textVert === undefined ? null : ENGINE_TEXT_VERT[item.textVert];
+      }
+      if (item.textAnchor !== old.textAnchor) {
+        input.textAnchor =
+          item.textAnchor === undefined ? null : ENGINE_TEXT_ANCHOR[item.textAnchor];
+      }
+      if (item.textAlign !== old.textAlign) {
+        input.textAlign = item.textAlign === undefined ? null : ENGINE_TEXT_ALIGN[item.textAlign];
+      }
+      for (const key of TEXT_INSET_KEYS) {
+        if (item[key] !== old[key]) input[key] = item[key] ?? null;
       }
       if (item.rotationDeg !== old.rotationDeg) input.rotationDeg = item.rotationDeg ?? 0;
       if (item.flipH !== old.flipH) input.flipH = item.flipH === true;
@@ -675,13 +851,19 @@ export class ShapeMirror {
 
   /** The fields that tie an overlay item to shape `objectId` as the engine holds it now. */
   private tie(sheet: number, objectId: number): Partial<SessionIllustration> {
-    const shape = this.handle.listShapes(sheet).find((s) => s.objectId === objectId);
-    return shape
-      ? {
-          nativeObjectId: objectId,
-          nativeAnchor: drawingAnchorOf(shape),
-          nativeGeometryEditable: shape.anchor.kind !== ANCHOR_KIND_ABSOLUTE,
-        }
-      : { nativeObjectId: objectId };
+    return tieTo(
+      objectId,
+      this.handle.listShapes(sheet).find((s) => s.objectId === objectId),
+    );
   }
 }
+
+/** The fields that tie an overlay item to `shape`, engine object `objectId`. */
+const tieTo = (objectId: number, shape: EngineShape | undefined): Partial<SessionIllustration> =>
+  shape
+    ? {
+        nativeObjectId: objectId,
+        nativeAnchor: drawingAnchorOf(shape),
+        nativeGeometryEditable: shape.anchor.kind !== ANCHOR_KIND_ABSOLUTE,
+      }
+    : { nativeObjectId: objectId };

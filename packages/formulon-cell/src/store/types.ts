@@ -536,6 +536,8 @@ export interface SessionChart extends Omit<ChartSpec, 'kind'> {
   sheet: number;
   nativeObjectId: number;
   nativeAnchor: EngineDrawingAnchor;
+  /** The chart's name in the file, as the engine gives it. */
+  name?: string;
   kind: SessionChartKind | 'unsupported';
   /** The rectangle the series were split from; absent when no single range
    *  describes them. */
@@ -584,6 +586,23 @@ export type SessionTextVert =
   | 'wordArtVert'
   | 'wordArtVertRtl'
   | 'mongolianVert';
+
+/** The vertical anchor of a shape's text (`a:bodyPr/@anchor`); unset states none, which draws top. */
+export type SessionTextAnchor = 't' | 'ctr' | 'b' | 'just' | 'dist';
+
+/** The alignment of a shape's text (`a:pPr/@algn`); unset states none, which draws left. */
+export type SessionTextAlign = 'l' | 'ctr' | 'r' | 'just' | 'dist' | 'justLow' | 'thaiDist';
+
+/** The theme font a shape's text takes: heading, body, or none (which Excel draws as body). */
+export type SessionFontScheme = 'major' | 'minor' | 'none';
+
+/** The text style a shape draws: its own font colour and size where it states them, else its
+ *  style's. */
+export interface SessionTextStyle {
+  readonly color: SessionNativeColor;
+  readonly sizePt: number;
+  readonly scheme: SessionFontScheme;
+}
 
 /** The decoration at one end of a line. */
 export type SessionLineEndType = 'triangle' | 'stealth' | 'diamond' | 'oval' | 'arrow';
@@ -638,6 +657,10 @@ export interface SessionIllustration {
   nativeFill?: SessionNativeColor;
   /** The file's outline colour, written back as is while the outline still shows its `css`. */
   nativeLine?: SessionNativeColor;
+  /** The fill the shape's style draws while `color` is unset; the shape states none of its own. */
+  nativeFillStyle?: SessionNativeColor;
+  /** The outline colour and weight the shape's style draws while no outline colour is set. */
+  nativeLineStyle?: SessionNativeColor & { readonly widthPt: number };
   /** A rounded rectangle's corner in 1/100000 of its shorter side, the file's own unit; unset draws
    *  the preset's default. Only a rounded rectangle has one. */
   cornerAdj?: number;
@@ -653,6 +676,16 @@ export interface SessionIllustration {
   tailEnd?: SessionLineEnd;
   /** A shape's text direction, kept as the file states it. */
   textVert?: SessionTextVert;
+  /** A shape's text anchor and alignment, kept as the file states them. */
+  textAnchor?: SessionTextAnchor;
+  textAlign?: SessionTextAlign;
+  /** A shape's text insets in points, kept as the file states them; unset draws 7.2/3.6 pt. */
+  textInsetLeftPt?: number;
+  textInsetTopPt?: number;
+  textInsetRightPt?: number;
+  textInsetBottomPt?: number;
+  /** The text style the engine reads for the shape; never written back. */
+  nativeTextStyle?: SessionTextStyle;
   /** A shape's fill opacity, opaque when unset; 0 is No Fill. */
   opacity?: number;
   /** A shape's text, lines joined with `\n`. */

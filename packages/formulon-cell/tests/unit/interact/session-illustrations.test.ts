@@ -1,4 +1,4 @@
-import { AnchorEditAs, AnchorKind } from '@libraz/formulon';
+import { AnchorEditAs, AnchorKind, ColorKind } from '@libraz/formulon';
 import { describe, expect, it, vi } from 'vitest';
 import { History } from '../../../src/commands/history.js';
 import {
@@ -19,7 +19,11 @@ import { cssColorFromArgb } from '../../../src/engine/theme-color.js';
 import { WorkbookHandle } from '../../../src/engine/workbook-handle.js';
 import { attachSessionIllustrations } from '../../../src/interact/session-illustrations.js';
 import { cellRectUnclamped, layoutForView } from '../../../src/render/geometry.js';
-import { createSpreadsheetStore, mutators } from '../../../src/store/store.js';
+import {
+  createSpreadsheetStore,
+  mutators,
+  type SessionIllustration,
+} from '../../../src/store/store.js';
 import { sheetFocusTarget } from '../../test-utils/sheet-focus.js';
 
 const firePointer = (
@@ -762,7 +766,7 @@ describe('attachSessionIllustrations', () => {
         expect(Number(text?.getAttribute('font-size'))).toBeCloseTo(fontPointsToCssPx(11), 5);
         expect(text?.getAttribute('font-family')).toBe(theme.fonts.minorLatin);
         expect(text?.getAttribute('fill')).toBe(cssColorFromArgb(theme.colors[1] as number));
-        expect(Number(text?.getAttribute('y'))).toBeLessThan(40);
+        expect(Number(text?.querySelector('tspan')?.getAttribute('y'))).toBeLessThan(40);
         expect(text?.closest('svg svg')).not.toBeNull();
         handle.detach();
         wb.dispose();
@@ -831,5 +835,256 @@ describe('attachSessionIllustrations', () => {
     expect(host.querySelector<HTMLImageElement>('img')?.style.objectFit).toBe('fill');
     handle.detach();
     host.remove();
+  });
+});
+
+describe('shape text drawn from the engine style and text frame', () => {
+  const PX_PER_PT = 96 / 72;
+  const mount = (item: Partial<SessionIllustration>, wb?: WorkbookHandle) => {
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const store = createSpreadsheetStore();
+    mutators.upsertIllustration(store, {
+      id: 'shape-1',
+      kind: 'shape',
+      shape: 'rectangle',
+      sheet: 0,
+      x: 100,
+      y: 100,
+      w: 200,
+      h: 80,
+      text: 'hello',
+      ...item,
+    });
+    const handle = attachSessionIllustrations({
+      host,
+      store,
+      history: new History(),
+      ...(wb ? { getWb: () => wb } : {}),
+    });
+    const panel = host.querySelector<HTMLElement>('.fc-illustration');
+    if (!panel) throw new Error('missing panel');
+    return { host, handle, panel };
+  };
+
+  const styled: Partial<SessionIllustration> = {
+    nativeTextStyle: {
+      color: {
+        spec: { kind: ColorKind.Rgb, argb: 0xff336699, theme: 0, tint: 0, indexed: 0 },
+        css: '#336699',
+      },
+      sizePt: 18,
+      scheme: 'major',
+    },
+    textAnchor: 'b',
+    textAlign: 'ctr',
+    textInsetLeftPt: 1,
+    textInsetTopPt: 2,
+    textInsetRightPt: 3,
+    textInsetBottomPt: 4,
+  };
+
+  it('draws the colour, size and theme face of the style, placed by anchor, alignment and insets', async () => {
+    const wb = await WorkbookHandle.createDefault();
+    const theme = wb.getWorkbookTheme();
+    const { handle, panel } = mount(styled, wb);
+    const text = panel.querySelector('svg text');
+    const size = fontPointsToCssPx(18);
+    expect(text?.getAttribute('fill')).toBe('#336699');
+    expect(Number(text?.getAttribute('font-size'))).toBeCloseTo(size, 5);
+    expect(text?.getAttribute('font-family')).toBe(theme?.fonts.majorLatin);
+    expect(text?.getAttribute('text-anchor')).toBe('middle');
+    const line = text?.querySelector('tspan');
+    expect(Number(line?.getAttribute('x'))).toBeCloseTo(PX_PER_PT + (200 - 4 * PX_PER_PT) / 2, 5);
+    expect(Number(line?.getAttribute('y'))).toBeCloseTo(80 - 4 * PX_PER_PT - size * 0.6, 5);
+    handle.detach();
+    wb.dispose();
+  });
+
+  it('opens the editor with the insets, size and alignment it draws', async () => {
+    const wb = await WorkbookHandle.createDefault();
+    const { host, handle, panel } = mount(styled, wb);
+    firePointer(panel, 'pointerdown');
+    panel.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    const editor = host.querySelector<HTMLTextAreaElement>('.fc-illustration textarea');
+    expect(editor?.style.textAlign).toBe('center');
+    expect(Number.parseFloat(editor?.style.fontSize ?? '')).toBeCloseTo(fontPointsToCssPx(18), 4);
+    expect(Number.parseFloat(editor?.style.paddingLeft ?? '')).toBeCloseTo(PX_PER_PT, 4);
+    expect(Number.parseFloat(editor?.style.paddingBottom ?? '')).toBeCloseTo(4 * PX_PER_PT, 4);
+    handle.detach();
+    wb.dispose();
+  });
+
+  it('turns the insets with text turned a quarter', () => {
+    const { handle, panel } = mount({
+      ...styled,
+      textAnchor: 't',
+      textAlign: 'l',
+      textVert: 'vert',
+    });
+    const line = panel.querySelector('svg text tspan');
+    // Turned clockwise, the text's left edge is the shape's top and its top the shape's right.
+    expect(Number(line?.getAttribute('x'))).toBeCloseTo(2 * PX_PER_PT, 5);
+    expect(Number(line?.getAttribute('y'))).toBeCloseTo(
+      3 * PX_PER_PT + fontPointsToCssPx(18) * 0.6,
+      5,
+    );
+    handle.detach();
+  });
+
+  const firstLine = (panel: HTMLElement) => {
+    const text = panel.querySelector('svg text');
+    const line = text?.querySelector('tspan');
+    return {
+      anchor: text?.getAttribute('text-anchor'),
+      x: Number(line?.getAttribute('x')),
+      y: Number(line?.getAttribute('y')),
+    };
+  };
+
+  for (const [anchor, name] of [
+    ['just', 'justified'],
+    ['dist', 'distributed'],
+  ] as const) {
+    it(`draws a ${name} anchor at the top`, () => {
+      const { handle, panel } = mount({ textAnchor: anchor });
+      expect(firstLine(panel).y).toBeCloseTo(3.6 * PX_PER_PT + fontPointsToCssPx(11) * 0.6, 5);
+      handle.detach();
+    });
+  }
+
+  for (const [align, name] of [
+    ['dist', 'distributed'],
+    ['thaiDist', 'Thai distributed'],
+    ['just', 'justified'],
+    ['justLow', 'low justified'],
+  ] as const) {
+    it(`draws a ${name} alignment at the left`, () => {
+      const { handle, panel } = mount({ textAlign: align });
+      expect(firstLine(panel)).toMatchObject({ anchor: 'start', x: 7.2 * PX_PER_PT });
+      handle.detach();
+    });
+  }
+
+  it('draws lines at a fixed 1.2 em line height', () => {
+    const { handle, panel } = mount({ ...styled, text: 'one\ntwo' });
+    const second = panel.querySelectorAll('svg text tspan')[1];
+    expect(Number(second?.getAttribute('dy'))).toBeCloseTo(fontPointsToCssPx(18) * 1.2, 5);
+    handle.detach();
+  });
+
+  it("draws later paragraphs with the first paragraph's alignment, size and colour", () => {
+    const { handle, panel } = mount({ ...styled, text: 'one\ntwo\nthree' });
+    const text = panel.querySelector('svg text');
+    const lines = [...(text?.querySelectorAll('tspan') ?? [])];
+    expect(lines).toHaveLength(3);
+    expect(text?.getAttribute('fill')).toBe('#336699');
+    expect(text?.getAttribute('text-anchor')).toBe('middle');
+    for (const line of lines) {
+      expect(line.getAttribute('x')).toBe(lines[0]?.getAttribute('x'));
+      for (const attr of ['fill', 'font-size', 'text-anchor']) {
+        expect(line.hasAttribute(attr)).toBe(false);
+      }
+    }
+    handle.detach();
+  });
+
+  describe('text editor placed as the drawing', () => {
+    const openEditor = (host: HTMLElement, panel: HTMLElement) => {
+      firePointer(panel, 'pointerdown');
+      panel.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+      const editor = host.querySelector<HTMLTextAreaElement>('.fc-illustration textarea');
+      if (!editor) throw new Error('missing editor');
+      return editor;
+    };
+    const px = (value: string) => Number.parseFloat(value);
+
+    for (const anchor of ['t', 'ctr', 'b'] as const) {
+      it(`starts the text where it is drawn for anchor ${anchor}, and keeps it there after`, () => {
+        const { host, handle, panel } = mount({ ...styled, textAnchor: anchor, text: 'a\nb' });
+        const drawn = firstLine(panel);
+        const editor = openEditor(host, panel);
+        expect(editor.style.transform).toBe('scale(1)');
+        expect(px(editor.style.width)).toBe(200);
+        expect(px(editor.style.height)).toBe(80);
+        expect(px(editor.style.paddingTop)).toBeCloseTo(drawn.y - fontPointsToCssPx(18) * 0.6, 5);
+        expect(px(editor.style.paddingLeft)).toBeCloseTo(PX_PER_PT, 5);
+        expect(px(editor.style.paddingRight)).toBeCloseTo(3 * PX_PER_PT, 5);
+        editor.dispatchEvent(new FocusEvent('blur'));
+        const redrawn = host.querySelector<HTMLElement>('.fc-illustration');
+        if (!redrawn) throw new Error('missing panel');
+        expect(firstLine(redrawn).y).toBeCloseTo(drawn.y, 5);
+        handle.detach();
+      });
+    }
+
+    /** The centre of the editor's first line box, in the text frame. */
+    const editorFirstLineCentre = (editor: HTMLTextAreaElement) => {
+      const shift = editor.style.transform.match(/translate\(0px,(-?[\d.]+)px\)$/);
+      const top = shift ? Number(shift[1]) : 0;
+      return top + px(editor.style.paddingTop) + (px(editor.style.fontSize) * 1.2) / 2;
+    };
+
+    it("centres the overlay's first line where the editor's first line box is centred", () => {
+      for (const anchor of ['t', 'ctr', 'b'] as const) {
+        const { host, handle, panel } = mount({ ...styled, textAnchor: anchor, text: 'a\nb' });
+        const drawn = panel.querySelector('svg text');
+        expect(drawn?.getAttribute('dominant-baseline')).toBe('central');
+        const centre = firstLine(panel).y;
+        expect(editorFirstLineCentre(openEditor(host, panel))).toBeCloseTo(centre, 5);
+        handle.detach();
+      }
+    });
+
+    it('grows past the box with text taller than it, the first line where it is drawn', () => {
+      const text = Array.from({ length: 5 }, (_, index) => `line ${index}`).join('\n');
+      const { host, handle, panel } = mount({ ...styled, textAnchor: 'b', text });
+      const centre = firstLine(panel).y;
+      expect(centre).toBeLessThan(0);
+      const editor = openEditor(host, panel);
+      expect(px(editor.style.paddingTop)).toBe(0);
+      expect(px(editor.style.height)).toBeCloseTo(80 - (centre - fontPointsToCssPx(18) * 0.6), 5);
+      expect(editorFirstLineCentre(editor)).toBeCloseTo(centre, 5);
+      handle.detach();
+    });
+
+    it('moves the first line as lines are added, by the anchor', () => {
+      const { host, handle, panel } = mount({ ...styled, textAnchor: 'b', text: 'a' });
+      const editor = openEditor(host, panel);
+      const before = px(editor.style.paddingTop);
+      editor.value = 'a\nb';
+      editor.dispatchEvent(new Event('input'));
+      expect(px(editor.style.paddingTop)).toBeCloseTo(before - fontPointsToCssPx(18) * 1.2, 5);
+      handle.detach();
+    });
+
+    it('turns with text turned a quarter, starting where it is drawn', () => {
+      const { host, handle, panel } = mount({ ...styled, textAnchor: 'ctr', textVert: 'vert' });
+      const drawn = firstLine(panel);
+      const editor = openEditor(host, panel);
+      expect(editor.style.transform).toBe('scale(1) translate(200px,0px) rotate(90deg)');
+      expect(px(editor.style.width)).toBe(80);
+      expect(px(editor.style.height)).toBe(200);
+      expect(px(editor.style.paddingTop)).toBeCloseTo(drawn.y - fontPointsToCssPx(18) * 0.6, 5);
+      expect(px(editor.style.paddingLeft)).toBeCloseTo(
+        drawn.x - (80 - 2 * PX_PER_PT - 4 * PX_PER_PT) / 2,
+        5,
+      );
+      handle.detach();
+    });
+  });
+
+  it('falls back to 11 pt at the default insets without an engine style', () => {
+    const { handle, panel } = mount({});
+    const text = panel.querySelector('svg text');
+    expect(Number(text?.getAttribute('font-size'))).toBeCloseTo(fontPointsToCssPx(11), 5);
+    expect(text?.getAttribute('font-family')).toBeNull();
+    const line = text?.querySelector('tspan');
+    expect(Number(line?.getAttribute('x'))).toBeCloseTo(7.2 * PX_PER_PT, 5);
+    expect(Number(line?.getAttribute('y'))).toBeCloseTo(
+      3.6 * PX_PER_PT + fontPointsToCssPx(11) * 0.6,
+      5,
+    );
+    handle.detach();
   });
 });

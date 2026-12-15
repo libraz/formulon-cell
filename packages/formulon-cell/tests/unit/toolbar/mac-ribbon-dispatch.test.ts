@@ -123,7 +123,7 @@ describe('Mac ribbon command dispatch', () => {
     expect(formulaWrites).toEqual([]);
   });
 
-  it('routes Text Box to a text box shape, painted as Excel paints a new one', () => {
+  it('routes Text Box to a text box shape, leaving its paint to the engine', () => {
     const store = createSpreadsheetStore();
     const instance = {
       store,
@@ -146,10 +146,9 @@ describe('Mac ribbon command dispatch', () => {
       kind: 'shape',
       shape: 'rectangle',
       textBox: true,
-      color: '#ffffff',
-      lineColor: '#bcbcbc',
-      lineWidth: 0.75,
     });
+    expect(box?.color).toBeUndefined();
+    expect(box?.lineColor).toBeUndefined();
     expect(store.getState().ui.selectedObject?.id).toBe(box?.id);
   });
 

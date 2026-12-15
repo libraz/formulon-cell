@@ -1,6 +1,7 @@
 import type {
   DrawingPatch,
   DrawingProperties,
+  ShapeEffectiveStyle,
   ShapeInput,
   ShapePatch,
   ShapeProperties,
@@ -52,6 +53,14 @@ export abstract class WorkbookHandleDrawingObjectsMethods {
         .listShapes()
         .map((shape) => ({ ...shape.getDrawingProperties(), ...shape.getProperties() })),
     );
+  }
+
+  /** What shape `objectId` draws, its style resolved against the theme; null for a group, an
+   *  object the sheet does not hold, or an engine without shapes. */
+  shapeEffectiveStyle(sheet: number, objectId: number): ShapeEffectiveStyle | null {
+    assertAlive(this);
+    if (!this.capabilities.shapes) return null;
+    return orFallback(null, () => ws(this, sheet).shape(objectId).getEffectiveStyle());
   }
 
   /** Insert a shape and return its object id, or null when the engine refuses. */

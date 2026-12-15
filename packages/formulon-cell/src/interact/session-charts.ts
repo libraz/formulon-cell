@@ -273,8 +273,9 @@ const chartSourceHighlights = (chart: SessionChart): ChartSourceHighlight[] => {
   return [...names, ...categories, ...part('values', top, left, source.r1, source.c1)];
 };
 
-/** Excel's name for a chart, numbered in the order of its sheet's charts. */
+/** A chart's name: the one the engine gives it, else numbered in the order of its sheet's charts. */
 const chartObjectName = (state: State, chart: SessionChart, labels: SessionChartLabels): string => {
+  if (chart.name) return chart.name;
   const index = state.charts.charts
     .filter((entry) => entry.sheet === chart.sheet)
     .findIndex((entry) => entry.id === chart.id);

@@ -76,16 +76,21 @@ function profileScript(handle: WorkbookHandleStylesMethods): string | undefined 
   return locale ? SCRIPT_FOR_PROFILE_LOCALE.get(locale) : undefined;
 }
 
-/** The theme's minor (body) face in the profile language's script, else its Latin face.
- *  Font records are named by the engine; this is only for text that has no record, such
- *  as a shape's. */
-export function minorThemeFontFace(handle: WorkbookHandleStylesMethods): string | undefined {
+/** The theme's major (heading) or minor (body) face in the profile language's script, else its
+ *  Latin face. Font records are named by the engine; this is only for text that has no record,
+ *  such as a shape's. */
+export function themeFontFace(
+  handle: WorkbookHandleStylesMethods,
+  scheme: typeof FontScheme.Major | typeof FontScheme.Minor,
+): string | undefined {
   const theme = handle.capabilities.workbookTheme ? readTheme(handle) : null;
+  const major = scheme === FontScheme.Major;
   const script = profileScript(handle);
   const scriptFace = script
-    ? theme?.minorScripts.find((s) => s.script === script)?.typeface
+    ? (major ? theme?.majorScripts : theme?.minorScripts)?.find((s) => s.script === script)
+        ?.typeface
     : undefined;
-  return scriptFace || theme?.fonts.minorLatin || undefined;
+  return scriptFace || (major ? theme?.fonts.majorLatin : theme?.fonts.minorLatin) || undefined;
 }
 
 function readTheme(handle: WorkbookHandleStylesMethods): WorkbookTheme | null {

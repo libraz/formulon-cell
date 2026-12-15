@@ -305,7 +305,8 @@ export function attachWorkbookObjectsPanel(
     const color = document.createElement('input');
     color.className = 'fc-objects__input fc-objects__color-input';
     color.type = 'color';
-    color.value = illustration.color ?? DEFAULT_SHAPE_COLOR;
+    color.value = illustration.color ?? illustration.nativeFillStyle?.css ?? DEFAULT_SHAPE_COLOR;
+    const initialColor = color.value;
     const radius = document.createElement('input');
     radius.className = 'fc-objects__input';
     radius.type = 'number';
@@ -321,7 +322,13 @@ export function attachWorkbookObjectsPanel(
     lineWidth.min = '0';
     lineWidth.max = String(MAX_SHAPE_LINE_WIDTH);
     lineWidth.step = '0.25';
-    lineWidth.value = String(illustration.lineWidth ?? DEFAULT_SHAPE_LINE_WIDTH);
+    lineWidth.value = String(
+      illustration.lineWidth ?? illustration.nativeLineStyle?.widthPt ?? DEFAULT_SHAPE_LINE_WIDTH,
+    );
+    const initialLineWidth = lineWidth.value;
+    // An untouched fill or weight the shape's style draws stays the style's.
+    const styledFill = illustration.color === undefined;
+    const styledWeight = illustration.lineWidth === undefined;
     const opacity = document.createElement('input');
     opacity.className = 'fc-objects__input';
     opacity.type = 'range';
@@ -354,12 +361,12 @@ export function attachWorkbookObjectsPanel(
       event.preventDefault();
       if (locked) return;
       deps.onUpdateSessionIllustration?.(illustration.id, {
-        ...(fillKept ? {} : { color: color.value }),
+        ...(fillKept || (styledFill && color.value === initialColor) ? {} : { color: color.value }),
         // An untouched corner keeps following the shape's size.
         ...(cornerless || radius.value === initialRadius
           ? {}
           : { cornerAdj: cornerAdjForRadius(Number(radius.value) || 0, frame.w, frame.h) }),
-        ...(lineKept
+        ...(lineKept || (styledWeight && lineWidth.value === initialLineWidth)
           ? {}
           : { lineWidth: clamp(Number(lineWidth.value) || 0, 0, MAX_SHAPE_LINE_WIDTH) }),
         ...(fillKept ? {} : { opacity: clamp(Number(opacity.value) || 0, 0, 1) }),

@@ -1,7 +1,8 @@
-import { AnchorEditAs, AnchorKind, type Color, ColorKind } from '@libraz/formulon';
+import { AnchorEditAs, AnchorKind } from '@libraz/formulon';
 import {
   cellOrigin,
   DUPLICATE_OFFSET_PX,
+  drawingAnchorOf,
   placementForPixels,
   sessionPosition,
 } from '../engine/drawing-geometry.js';
@@ -9,16 +10,15 @@ import {
   hasPictureAnchorChange,
   hasPictureTransform,
   movePersistentImage,
+  nativeDrawingObject,
   nativeImageAnchor,
   persistentImageFromState,
   transformPersistentImage,
 } from '../engine/images-sync.js';
 import { captureShapeInput } from '../engine/shapes-sync.js';
-import { cssColorFromArgb } from '../engine/theme-color.js';
 import type { EngineDrawingAnchor, Range } from '../engine/types.js';
 import type { WorkbookHandle } from '../engine/workbook-handle.js';
 import type { EngineShapeInput } from '../engine/workbook-handle-drawing-objects.js';
-import { defaultStrings } from '../i18n/strings.js';
 import { mintDrawingId, writeDrawingOrder } from '../store/drawing-order.js';
 import {
   mutators,
@@ -35,10 +35,6 @@ import {
 import type { History } from './history.js';
 import type { InteractionOrigin } from './interaction-policy.js';
 import { type ObjectActionContext, objectWrite } from './object-actions.js';
-import {
-  type IllustrationNameTemplates,
-  newIllustrationName,
-} from './session-illustration-names.js';
 import { captureIllustrationsSnapshot } from './slice-history.js';
 
 export { type DrawingStackEntry, sheetDrawingStack } from '../store/drawing-order.js';
@@ -54,7 +50,6 @@ export {
   defaultIllustrationName,
   type IllustrationNameTemplates,
   illustrationName,
-  newIllustrationName,
 } from './session-illustration-names.js';
 
 export interface CreateSessionShapeOptions {
@@ -80,7 +75,7 @@ export interface CreateSessionImageOptions {
   id?: string;
   src: string;
   alt?: string;
-  /** The picture's name, saved with it; the alt text when unset. */
+  /** The picture's name, saved with it; unset takes the engine's default name. */
   name?: string;
   x?: number;
   y?: number;
@@ -290,7 +285,7 @@ export function createSessionImage(
           nativeHeightEmu = placed.heightEmu ?? nativeHeightEmu;
         }
         nativeObjectId = options.wb.insertImage(range.sheet, options.bytes, {
-          ...((options.name ?? options.alt) ? { name: options.name ?? options.alt } : {}),
+          ...(options.name ? { name: options.name } : {}),
           ...(options.alt ? { description: options.alt } : {}),
           anchor: {
             fromRow: placed?.fromRow ?? range.r0,
@@ -322,19 +317,21 @@ export function createSessionImage(
         widthEmu: nativeWidthEmu ?? 1,
         heightEmu: nativeHeightEmu ?? 1,
       };
+      const object =
+        options.wb && nativeObjectId !== null
+          ? nativeDrawingObject(options.wb, range.sheet, nativeObjectId)
+          : null;
       const persistedItem: SessionIllustration =
         nativeObjectId === null
           ? item
           : {
               ...item,
+              ...(item.name === undefined && object?.name ? { name: object.name } : {}),
               nativeObjectId,
               nativeGeometryEditable: true,
               imageBytes: Uint8Array.from(options.bytes ?? []),
               imageFormat: nativeFormat,
-              nativeAnchor:
-                options.wb && nativeObjectId !== null
-                  ? (nativeImageAnchor(options.wb, range.sheet, nativeObjectId) ?? requestedAnchor)
-                  : requestedAnchor,
+              nativeAnchor: object ? drawingAnchorOf(object) : requestedAnchor,
             };
       if (nativeObjectId !== null && options.wb) {
         const nativeWb = options.wb;
@@ -423,8 +420,6 @@ export function createSessionImage(
   );
 }
 
-const DEFAULT_NAMES: IllustrationNameTemplates = defaultStrings.sessionIllustrations;
-
 /** Select a picture or shape the ribbon inserted, as the spreadsheet does;
  *  the overlay showing it names it. */
 const selectInserted = (
@@ -441,7 +436,6 @@ export function createRibbonShapeFromSelection(
   shape: SessionShapeKind,
   history: History | null = null,
   authorization?: IllustrationMutationAuthorization,
-  names: IllustrationNameTemplates = DEFAULT_NAMES,
 ): SessionIllustration | null {
   const state = store.getState();
   const count = state.illustrations.illustrations.length;
@@ -454,11 +448,6 @@ export function createRibbonShapeFromSelection(
         `ribbon-shape-${range.sheet}-${range.r0}-${range.c0}-${shape}-${count}`,
       ),
       shape,
-      name: newIllustrationName(
-        state.illustrations.illustrations,
-        { kind: 'shape', shape, sheet: range.sheet },
-        names,
-      ),
       x: 300 + (count % 3) * 24,
       y: 88 + (count % 3) * 24,
       w: shape === 'line' || shape === 'arrow' ? 180 : 160,
@@ -470,52 +459,26 @@ export function createRibbonShapeFromSelection(
   return selectInserted(store, item);
 }
 
-/** A new text box's fill: theme light 1. */
-const TEXT_BOX_FILL: Color = {
-  kind: ColorKind.Theme,
-  argb: 0,
-  theme: 0,
-  tint: 0,
-  indexed: 0,
-};
-/** A new text box's outline, light 1 shaded 50% as Excel draws it; the
- *  engine stores no shade, so it is written as RGB. */
-const TEXT_BOX_LINE = '#bcbcbc';
-
+/** A new text box: the engine gives it the white fill and grey outline of one. */
 export function createRibbonTextBoxFromSelection(
   store: SpreadsheetStore,
   range: Range,
   history: History | null = null,
   authorization?: IllustrationMutationAuthorization,
-  wb?: WorkbookHandle,
-  names: IllustrationNameTemplates = DEFAULT_NAMES,
 ): SessionIllustration | null {
   const state = store.getState();
   const count = state.illustrations.illustrations.length;
-  const argb = wb?.resolveColorArgb(TEXT_BOX_FILL) ?? null;
-  const fill = argb === null ? '#ffffff' : cssColorFromArgb(argb);
   const item = createSessionShape(
     store,
     range,
     {
       id: mintDrawingId(state, `ribbon-text-box-${range.sheet}-${range.r0}-${range.c0}-${count}`),
       shape: 'rectangle',
-      name: newIllustrationName(
-        state.illustrations.illustrations,
-        { kind: 'shape', shape: 'rectangle', textBox: true, sheet: range.sheet },
-        names,
-      ),
       x: 300 + (count % 3) * 24,
       y: 88 + (count % 3) * 24,
       w: 160,
       h: 96,
-      color: fill,
-      lineWidth: 0.75,
-      extra: {
-        textBox: true,
-        nativeFill: { spec: TEXT_BOX_FILL, css: fill },
-        lineColor: TEXT_BOX_LINE,
-      },
+      extra: { textBox: true },
       authorization,
     },
     history,
@@ -531,7 +494,6 @@ export function createRibbonImageFromSelection(
   alt?: string,
   native?: { bytes?: Uint8Array; wb?: WorkbookHandle },
   authorization?: IllustrationMutationAuthorization,
-  names: IllustrationNameTemplates = DEFAULT_NAMES,
 ): SessionIllustration | null {
   const state = store.getState();
   const count = state.illustrations.illustrations.length;
@@ -542,11 +504,6 @@ export function createRibbonImageFromSelection(
       id: mintDrawingId(state, `ribbon-image-${range.sheet}-${range.r0}-${range.c0}-${count}`),
       src,
       alt: alt ?? src,
-      name: newIllustrationName(
-        state.illustrations.illustrations,
-        { kind: 'image', sheet: range.sheet },
-        names,
-      ),
       x: 300 + (count % 3) * 24,
       y: 88 + (count % 3) * 24,
       w: 240,

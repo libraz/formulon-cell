@@ -19,6 +19,7 @@ export const specOf = (chart: SessionChart): ChartSpec => {
     sheet: _sheet,
     nativeObjectId: _objectId,
     nativeAnchor: _anchor,
+    name: _name,
     source: _source,
     unsupported: _unsupported,
     pivotChart: _pivot,

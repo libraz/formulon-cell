@@ -23,7 +23,7 @@ afterEach(() => {
 });
 
 async function instance(locale: 'en' | 'ja' = 'en'): Promise<SpreadsheetInstance> {
-  const workbook = await WorkbookHandle.createDefault();
+  const workbook = await WorkbookHandle.createDefault({ locale });
   open.push(workbook);
   const store = createSpreadsheetStore();
   workbook.attachStore(store);
@@ -126,16 +126,18 @@ describe('shape controls against an engine that saves shapes', () => {
       zipEntries(sheet.workbook.save()).get('xl/drawings/drawing1.xml'),
     );
     expect(xml).toContain('txBox="1"');
-    // The fill follows the theme's light colour (bg1 maps to lt1); the outline is the grey Excel renders.
-    expect(xml).toMatch(/<\/a:prstGeom><a:solidFill><a:schemeClr val="bg1"\/><\/a:solidFill>/);
-    expect(xml).toMatch(/<a:ln w="9525"[^>]*><a:solidFill><a:srgbClr val="BCBCBC"\/>/);
+    // The fill is the theme's light colour; the outline is that colour shaded by half, as Excel writes it.
+    expect(xml).toMatch(/<\/a:prstGeom><a:solidFill><a:schemeClr val="lt1"\/><\/a:solidFill>/);
+    expect(xml).toMatch(
+      /<a:ln w="9525"[^>]*><a:solidFill><a:schemeClr val="lt1"><a:shade val="50000"\/>/,
+    );
   });
 });
 
 describe('names of new drawings', () => {
   it.each([
-    ['en', ['Rectangle 1', 'Rectangle 2', 'TextBox 1', 'Picture 1']],
-    ['ja', ['正方形/長方形 1', '正方形/長方形 2', 'テキスト ボックス 1', '図 1']],
+    ['en', ['Rectangle 1', 'Rectangle 2', 'TextBox 3', 'Picture 4']],
+    ['ja', ['正方形/長方形 1', '正方形/長方形 2', 'テキスト ボックス 3', '図 4']],
   ] as const)('saves the %s name of each new drawing', async (locale, names) => {
     const sheet = await instance(locale);
     const ribbon = createIllustrationDropdownDefaults(sheet);
@@ -149,8 +151,6 @@ describe('names of new drawings', () => {
       sheet.history,
       'logo.png',
       { bytes: PNG, wb: sheet.workbook },
-      undefined,
-      sheet.i18n.strings.sessionIllustrations,
     );
 
     const reopened = await WorkbookHandle.loadBytes(sheet.workbook.save());
