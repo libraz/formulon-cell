@@ -35,7 +35,8 @@ from pathlib import Path
 
 LOCS = {'en': 'en', 'ja': 'ja', 'de': 'de', 'fr': 'fr', 'ko': 'ko', 'th': 'th', 'zh': 'zh_CN'}
 SOURCES = ('tbbtn', 'tbbtn2', 'tbfriendly')
-KEY_TABLE_OFFSET = 7124152
+# mso40ui holds its string keys as one run of NUL-terminated decimals; an app update moves it.
+KEY_TABLE = re.compile(rb'(?:[0-9]{1,10}\0){1000,}')
 KEY_TABLE_COUNT = 49990
 NAMESPACES = ('labels', 'groups', 'menu')
 FRAMEWORK_SUFFIX = '.framework'
@@ -186,7 +187,10 @@ class Bundle:
         base = Path(app) / 'Contents'
         fw = base / 'Frameworks/mso40ui.framework'
         raw = (fw / 'Versions/A/mso40ui').read_bytes()
-        self.keys = [k.decode() for k in raw[KEY_TABLE_OFFSET:].split(b'\0')[:KEY_TABLE_COUNT]]
+        table = KEY_TABLE.search(raw)
+        if table is None or table.group().count(b'\0') != KEY_TABLE_COUNT:
+            sys.exit(f'{fw}: no key table of {KEY_TABLE_COUNT} entries; the app bundle layout changed')
+        self.keys = [k.decode() for k in table.group().split(b'\0')[:KEY_TABLE_COUNT]]
         self.strings = {
             loc: {s: plistlib.load(open(fw / 'Resources' / f'{d}.lproj/{s}.strings', 'rb')) for s in SOURCES}
             for loc, d in LOCS.items()
