@@ -86,7 +86,7 @@
     "test:coverage": "vitest run --coverage --config vitest.config.ts"
   },
   "dependencies": {
-    "@libraz/formulon": "0.20.0",
+    "@libraz/formulon": "0.21.0",
     "zustand": "^5"
   },
   "devDependencies": {
