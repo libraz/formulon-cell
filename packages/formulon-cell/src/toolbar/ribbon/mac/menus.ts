@@ -25,6 +25,7 @@ import {
   projectDisabledState,
   RIBBON_DISABLED_REASON_KEY,
 } from '../../menu-a11y.js';
+import { ribbonElementById } from '../../ribbon-active-state.js';
 import { createRibbonButton } from '../button.js';
 import {
   createSubmenu,
@@ -455,7 +456,7 @@ const projectMacRecentMenuPrepared = (
   liveSignature: string,
   availabilityContext?: MacFunctionAvailabilityContext,
 ): void => {
-  const menu = host.querySelector<HTMLElement>('#menu-mac-formulas-recent');
+  const menu = ribbonElementById(host, 'menu-mac-formulas-recent');
   if (!menu) return;
   const names = getRecentFunctions(store, liveSet);
   const signature = `${lang}:${liveSignature}:${functionAvailabilitySignature(availabilityContext, lang)}:${names.join(',')}`;
@@ -589,7 +590,7 @@ const projectMacFunctionCategoryMenusPrepared = (
 ): void => {
   for (const [commandId, category] of Object.entries(functionCategoryMenuIds)) {
     const menuId = macRibbonMenuIdForCommand(commandId);
-    const menu = host.querySelector<HTMLElement>(`#${menuId}`);
+    const menu = menuId ? ribbonElementById(host, menuId) : null;
     if (menu)
       projectFunctionCategoryMenu(
         menu,
@@ -601,7 +602,7 @@ const projectMacFunctionCategoryMenusPrepared = (
         availabilityContext,
       );
   }
-  const moreMenu = host.querySelector<HTMLElement>(`#${MAC_FORMULAS_MORE_MENU_ID}`);
+  const moreMenu = ribbonElementById(host, MAC_FORMULAS_MORE_MENU_ID);
   if (!moreMenu) return;
   for (const { category } of MORE_FUNCTION_CATEGORIES) {
     const panel = moreMenu.querySelector<HTMLElement>(

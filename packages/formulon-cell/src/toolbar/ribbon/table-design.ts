@@ -14,6 +14,7 @@ import { pivotGroupTargetAt } from '../../interact/pivot-group.js';
 import type { SpreadsheetInstance } from '../../mount/types.js';
 import { showMessage } from '../dialogs/prompt.js';
 import { projectDisabledState, projectOwnedDisabled } from '../menu-a11y.js';
+import { indexRibbonButtons, type RibbonButtonIndex } from '../ribbon-active-state.js';
 import type { RibbonCommand, ToolbarText } from '../ribbon-model.js';
 import { projectPressedState } from './button.js';
 
@@ -101,7 +102,11 @@ export const createTableNameInput = (
 };
 
 /** Sync the Table Design controls under `host` with the table under the active cell. */
-export const projectTableDesign = (host: HTMLElement, instance: SpreadsheetInstance): void => {
+export const projectTableDesign = (
+  host: HTMLElement,
+  instance: SpreadsheetInstance,
+  buttons: RibbonButtonIndex = indexRibbonButtons(host),
+): void => {
   const table = activeTableOverlay(instance.store.getState());
   const input = host.querySelector<HTMLInputElement>('[data-ribbon-input="tableName"] input');
   if (input && input !== input.ownerDocument.activeElement) input.value = table?.name ?? '';
@@ -114,14 +119,14 @@ export const projectTableDesign = (host: HTMLElement, instance: SpreadsheetInsta
   if (input) projectDisabledState(input, !renamable, sessionOnly ? reason : null);
   // Both read the engine's table, which a session table is not.
   for (const command of ['tableSummarizePivot', 'tableInsertSlicer']) {
-    const button = host.querySelector<HTMLButtonElement>(`[data-ribbon-command="${command}"]`);
+    const button = buttons.get(command)?.[0];
     if (!button) continue;
     projectOwnedDisabled(button, sessionOnly, reason, 'tableSessionOnly', {
       titleKey: 'tableSessionTitle',
     });
   }
   for (const [command, option] of Object.entries(TABLE_OPTION_COMMANDS)) {
-    const button = host.querySelector<HTMLButtonElement>(`[data-ribbon-command="${command}"]`);
+    const button = buttons.get(command)?.[0];
     if (!button) continue;
     const pressed =
       option === 'filterButton'
@@ -141,7 +146,7 @@ export const projectTableDesign = (host: HTMLElement, instance: SpreadsheetInsta
  *  to offer; Collapse Field on a report's only row field stays greyed. Group Selection runs on an
  *  item label of a date or number field. */
 const projectPivotDetailCommands = (
-  host: HTMLElement,
+  buttons: RibbonButtonIndex,
   instance: SpreadsheetInstance,
   inReport: boolean,
 ): void => {
@@ -155,9 +160,7 @@ const projectPivotDetailCommands = (
       inReport && (pivotGroupTargetAt(instance.workbook, active)?.values ?? 'other') !== 'other',
   };
   for (const [command, enabled] of Object.entries(runs)) {
-    for (const button of host.querySelectorAll<HTMLButtonElement>(
-      `[data-ribbon-command="${command}"]`,
-    )) {
+    for (const button of buttons.get(command) ?? []) {
       // Re-enable only what this projection greyed; policy and protection own the rest.
       projectOwnedDisabled(button, !enabled, null, 'pivotDetailOff');
     }
@@ -166,13 +169,17 @@ const projectPivotDetailCommands = (
 
 /** Sync the PivotTable toggles under `host` (the Design options and the Analyze Show group) with
  *  the report under the active cell. */
-export const projectPivotDesign = (host: HTMLElement, instance: SpreadsheetInstance): void => {
+export const projectPivotDesign = (
+  host: HTMLElement,
+  instance: SpreadsheetInstance,
+  buttons: RibbonButtonIndex = indexRibbonButtons(host),
+): void => {
   const pivot = findPivotTableAtCell(instance.workbook, instance.store.getState().selection.active);
   const info = pivot
     ? instance.workbook.getPivotStyleInfo(pivot.sheetIndex, pivot.pivotIndex)
     : null;
   for (const [command, key] of Object.entries(PIVOT_STYLE_TOGGLES)) {
-    const button = host.querySelector<HTMLButtonElement>(`[data-ribbon-command="${command}"]`);
+    const button = buttons.get(command)?.[0];
     if (!button) continue;
     const pressed = info ? info[key] : DEFAULT_PIVOT_TOGGLES[key];
     projectPressedState(button, pressed);
@@ -182,10 +189,10 @@ export const projectPivotDesign = (host: HTMLElement, instance: SpreadsheetInsta
     ['pivotButtons', 'showDrill'],
     ['pivotHeaders', 'showHeaders'],
   ] as const) {
-    const button = host.querySelector<HTMLButtonElement>(`[data-ribbon-command="${command}"]`);
+    const button = buttons.get(command)?.[0];
     if (button) projectPressedState(button, options?.[key] ?? true);
   }
-  projectPivotDetailCommands(host, instance, pivot !== null);
+  projectPivotDetailCommands(buttons, instance, pivot !== null);
   host
     .querySelector('[data-ribbon-gallery="pivotQuickStyles"]')
     ?.dispatchEvent(new Event('fc-ribbon-control-refresh'));

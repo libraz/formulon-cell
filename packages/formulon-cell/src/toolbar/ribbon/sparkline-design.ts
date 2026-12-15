@@ -9,6 +9,7 @@ import {
 } from '../../commands/sparkline-design.js';
 import type { SpreadsheetInstance } from '../../mount/types.js';
 import { projectOwnedDisabled } from '../menu-a11y.js';
+import { indexRibbonButtons, type RibbonButtonIndex } from '../ribbon-active-state.js';
 import { projectPressedState } from './button.js';
 import { SPARKLINE_COMMANDS } from './sparkline-tabs.js';
 
@@ -27,34 +28,38 @@ const OWN_TITLE = 'sparklineTitle';
  *  Show toggles, Markers (line sparklines only), Group (two or more groups selected), and the
  *  greying a protected sheet asks for. The Axis menu and the Mac Axis dialog stay enabled on a
  *  protected sheet, with every control inert. The Style strip is refreshed to the group's preset. */
-export const projectSparklineDesign = (host: HTMLElement, instance: SpreadsheetInstance): void => {
+export const projectSparklineDesign = (
+  host: HTMLElement,
+  instance: SpreadsheetInstance,
+  buttons: RibbonButtonIndex = indexRibbonButtons(host),
+): void => {
   const state = instance.store.getState();
   const group = activeSparklineGroup(state);
   const protectedSheet = isSheetProtected(state, state.selection.active.sheet);
   const settings = group?.settings;
   const reason = instance.i18n.strings.mac.sparkline.protectedLocation;
   const oneGroup = sparklineGroupIds(state, selectedSparklineCells(state)).length < 2;
-  for (const button of host.querySelectorAll<HTMLButtonElement>('[data-ribbon-command]')) {
-    const id = button.dataset.ribbonCommand ?? '';
+  for (const [id, group] of buttons) {
     const type = SPARKLINE_TYPE_COMMANDS[id];
     const flag = SPARKLINE_SHOW_COMMANDS[id];
     const isSparkline = type !== undefined || flag !== undefined || id.startsWith('sparkline');
     if (!isSparkline) continue;
-    if (type !== undefined || flag !== undefined) {
-      const pressed =
-        type !== undefined ? settings?.type === type : !!flag && settings?.[flag] === true;
-      projectPressedState(button, pressed);
-    }
+    const toggle = type !== undefined || flag !== undefined;
+    const pressed =
+      type !== undefined ? settings?.type === type : !!flag && settings?.[flag] === true;
     const locked = !AXIS_COMMANDS.has(id) && protectedSheet;
     const disabled =
       !settings ||
       locked ||
       (id === 'sparklineShowMarkers' && settings.type !== SparklineType.Line) ||
       (id === SPARKLINE_COMMANDS.group && oneGroup);
-    projectOwnedDisabled(button, disabled, locked ? reason : null, OWN_DISABLED, {
-      titleKey: OWN_TITLE,
-      respectForeign: true,
-    });
+    for (const button of group) {
+      if (toggle) projectPressedState(button, pressed);
+      projectOwnedDisabled(button, disabled, locked ? reason : null, OWN_DISABLED, {
+        titleKey: OWN_TITLE,
+        respectForeign: true,
+      });
+    }
   }
   host
     .querySelector(`[data-ribbon-gallery="${SPARKLINE_COMMANDS.styleGallery}"]`)

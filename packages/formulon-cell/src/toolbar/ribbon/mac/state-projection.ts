@@ -28,6 +28,7 @@ import {
   type ActiveState,
   indexRibbonButtons,
   projectActiveState,
+  type RibbonButtonIndex,
 } from '../../ribbon-active-state.js';
 import type { ToolbarLang } from '../../ribbon-model.js';
 import { projectPressedState } from '../button.js';
@@ -322,13 +323,13 @@ const contextualDisabledReason = (instance: SpreadsheetInstance, id: string): st
 export const projectMacRibbonState = (
   host: HTMLElement,
   instance: SpreadsheetInstance | null,
+  buttons: RibbonButtonIndex = indexRibbonButtons(host),
 ): void => {
   if (!instance) return;
   const lang = toolbarLangForLocale(instance.i18n.locale);
   const active = projectActiveState(instance);
   const ink = getMacInk(instance);
   const inkTool = ink?.getTool();
-  const buttons = indexRibbonButtons(host);
   const drawingStates: Readonly<Record<string, boolean>> = {
     'mac.draw.toggle': ink?.isActive() ?? false,
     'mac.draw.eraser': inkTool === 'eraser',

@@ -162,10 +162,13 @@ export const EMPTY_ACTIVE_STATE: ActiveState = {
   marginPreset: 'normal',
 };
 
+/** Ribbon buttons grouped by `data-ribbon-command`, in document order. */
+export type RibbonButtonIndex = ReadonlyMap<string, readonly HTMLButtonElement[]>;
+
 /** Groups every ribbon button under `host` by its `data-ribbon-command`, in
  *  one DOM pass, so a projection over many commands does not rescan the host
  *  per command. */
-export const indexRibbonButtons = (host: HTMLElement): Map<string, HTMLButtonElement[]> => {
+export const indexRibbonButtons = (host: HTMLElement): RibbonButtonIndex => {
   const index = new Map<string, HTMLButtonElement[]>();
   for (const button of host.querySelectorAll<HTMLButtonElement>('[data-ribbon-command]')) {
     const command = button.dataset.ribbonCommand;
@@ -175,6 +178,16 @@ export const indexRibbonButtons = (host: HTMLElement): Map<string, HTMLButtonEle
     else index.set(command, [button]);
   }
   return index;
+};
+
+/** The element under `host` with `id`: the document's id map when it lands inside `host`,
+ *  else a scoped search (a detached host, or the same id under another toolbar). */
+export const ribbonElementById = <T extends HTMLElement = HTMLElement>(
+  host: HTMLElement,
+  id: string,
+): T | null => {
+  const found = host.isConnected ? host.ownerDocument.getElementById(id) : null;
+  return found && host.contains(found) ? (found as T) : host.querySelector<T>(`#${id}`);
 };
 
 /** Labels the toolbar owner rendered; the projection never infers a locale of its own. */
@@ -446,11 +459,13 @@ export const projectActiveState = (inst: SpreadsheetInstance): ActiveState => {
 
 /** The Draw tab's Pen and Eraser set the host's ink mode; with no drawing hook they would do
  *  nothing, so they stay greyed. Re-enables only what this projection greyed. */
-export const projectDrawingCommands = (host: HTMLElement, available: boolean): void => {
+export const projectDrawingCommands = (
+  host: HTMLElement,
+  available: boolean,
+  buttons: RibbonButtonIndex = indexRibbonButtons(host),
+): void => {
   for (const command of ['drawPen', 'drawErase']) {
-    for (const button of host.querySelectorAll<HTMLButtonElement>(
-      `[data-ribbon-command="${command}"]`,
-    )) {
+    for (const button of buttons.get(command) ?? []) {
       if (available && button.dataset.drawingHookMissing !== 'true') continue;
       projectDisabledState(button, !available, null);
       if (available) delete button.dataset.drawingHookMissing;
@@ -464,6 +479,7 @@ export const projectRibbonActiveState = (
   host: HTMLElement,
   instance: SpreadsheetInstance | null,
   text: Required<RibbonActiveStateText>,
+  buttons: RibbonButtonIndex = indexRibbonButtons(host),
 ): void => {
   if (!instance) return;
   const active = projectActiveState(instance);
@@ -485,10 +501,9 @@ export const projectRibbonActiveState = (
       }
     }
   }
-  projectTableDesign(host, instance);
-  projectPivotDesign(host, instance);
-  projectSparklineDesign(host, instance);
-  const buttons = indexRibbonButtons(host);
+  projectTableDesign(host, instance, buttons);
+  projectPivotDesign(host, instance, buttons);
+  projectSparklineDesign(host, instance, buttons);
   // Authoring a split the engine cannot save is refused up front.
   const splitSaved = instance.workbook?.capabilities?.sheetSplit === true;
   for (const button of buttons.get('split') ?? []) {
@@ -514,9 +529,7 @@ export const projectRibbonActiveState = (
     for (const button of buttons.get(command) ?? []) projectPressedState(button, fieldListOpen);
   }
 
-  const sheetBackground = host.querySelector<HTMLButtonElement>(
-    '[data-ribbon-command="sheetBackground"]',
-  );
+  const sheetBackground = buttons.get('sheetBackground')?.[0];
   if (sheetBackground) {
     const state = instance.store.getState();
     const hasBackground = state.ui.sheetBackgroundImages.has(state.data.sheetIndex);

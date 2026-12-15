@@ -83,8 +83,10 @@ import {
   toggleStaticRibbonSubmenu,
 } from '../toolbar/ribbon/static-menus.js';
 import {
+  indexRibbonButtons,
   projectDrawingCommands,
   projectRibbonActiveState,
+  ribbonElementById,
 } from '../toolbar/ribbon-active-state.js';
 import {
   CHART_CONTEXTUAL_RIBBON_TABS,
@@ -403,15 +405,19 @@ export function mountToolbar(
   // Host hooks merged over the defaults; rebuilt with the localized defaults below.
   let mergedHooks: RibbonHooks = {};
   const projectFormatToolbar = (): void => {
-    projectRibbonActiveState(host, getInstance(), {
-      background: text.background,
-      sheetBackgroundClear: menuText.sheetBackgroundClear,
-    });
-    projectDrawingCommands(host, mergedHooks.drawing?.setInkMode !== undefined);
+    // One pass over the ribbon serves every projection below.
+    const buttons = indexRibbonButtons(host);
+    projectRibbonActiveState(
+      host,
+      getInstance(),
+      { background: text.background, sheetBackgroundClear: menuText.sheetBackgroundClear },
+      buttons,
+    );
+    projectDrawingCommands(host, mergedHooks.drawing?.setInkMode !== undefined, buttons);
     const instance = getInstance();
     if (instance && platform === 'mac') {
       projectMacFunctionMenus(host, instance, lang);
-      projectMacRibbonState(host, instance);
+      projectMacRibbonState(host, instance, buttons);
     }
     opts.projectFormatToolbar?.();
   };
@@ -589,7 +595,7 @@ export function mountToolbar(
   const wireBorderMenu = (): void => {
     borderMenuApi?.detach();
     borderMenuApi = null;
-    if (!host.querySelector(`#${RIBBON_BORDERS_MENU_ID}`)) return;
+    if (!ribbonElementById(host, RIBBON_BORDERS_MENU_ID)) return;
     const current = getInstance();
     if (!current) return;
     if (interactionControllerFor(current.store)?.policy !== undefined) return;
@@ -1137,9 +1143,12 @@ export function mountToolbar(
         const stylesChanged =
           nextStyles?.some((list, i) => list !== customStyles?.[i]) ?? customStyles !== null;
         customStyles = nextStyles;
-        projectFormatToolbar();
+        // A re-render projects the rebuilt ribbon itself.
         if (platformChanged || tabsChanged || stylesChanged) renderToolbar();
-        else interactionPolicy.project();
+        else {
+          projectFormatToolbar();
+          interactionPolicy.project();
+        }
       }) ?? null;
     unsubFunctionHistory = current
       ? subscribeRecentFunctions(current.store, projectFormatToolbar)
