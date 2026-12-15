@@ -138,9 +138,9 @@ function firstVisibleOverlay(host: HTMLElement): HTMLElement {
 }
 
 function assertOverlayLabel(overlay: HTMLElement, expected: string): void {
-  const aria = overlay.getAttribute('aria-label');
-  if (aria === expected) return;
-  expect(overlay.textContent ?? '').toContain(expected);
+  // The accessible name, not the dialog text: a title word reused by a field label would hide a
+  // wrong title.
+  expect(overlay.getAttribute('aria-label')).toBe(expected);
 }
 
 function toolbarButton(host: HTMLElement, command: string): HTMLButtonElement {
@@ -418,6 +418,63 @@ afterEach(() => {
   mounted = undefined;
 });
 
+/** Opens every toolbar route through its rendered control in the sheet's current locale, checks
+ *  the dialog's name, and cancels or completes it without touching the fixture. */
+async function driveToolbarRoutes(sheet: MountedStubSheet): Promise<void> {
+  const { host, instance } = sheet;
+  const locale = instance.locale as LocaleSurfaceLocale;
+  const strings = dictionaries[locale];
+  for (const route of LOCALE_SURFACE_TOOLBAR_ROUTES) {
+    closeToolbarTransientSurfaces(host, instance);
+    if (route.id === 'toolbar.protection.unprotectSheet') {
+      instance.setSheetProtected(true, 'toolbar-locale-password');
+    }
+    // Insert > Table is refused inside a table, so it opens over the empty columns beside it.
+    mutators.setRange(
+      instance.store,
+      route.id === 'toolbar.formatAsTable' ? toolbarFreeRange : toolbarFixtureRange,
+    );
+    const trackTables = route.id === 'toolbar.formatAsTable' || route.id === 'toolbar.tableStyle';
+    const beforeCells = toolbarFixtureSnapshot(sheet, trackTables);
+    const beforeAllowedRanges = instance.store.getState().protection.allowedEditRanges;
+    openToolbarRoute(host, route);
+    await Promise.resolve();
+
+    if (route.cancelable) {
+      const overlay = firstVisibleOverlay(host);
+      assertOverlayLabel(overlay, dictionaryLabel(strings, route.titlePath));
+      const beforeText = overlay.textContent;
+      const switched = locale === 'en' ? 'ja' : 'en';
+      if (route.id === 'toolbar.sort.custom') {
+        // A toolbar-created draft must own the same transition guard as a
+        // public opener. Keep the node and draft text intact on rejection.
+        expect(instance.setLocale(switched)).toBe(false);
+        expect(instance.locale).toBe(locale);
+        expect(overlay.isConnected).toBe(true);
+        expect(overlay.textContent).toBe(beforeText);
+      }
+      cancelToolbarDialog(host);
+      await Promise.resolve();
+      expect(toolbarFixtureSnapshot(sheet, trackTables), route.id).toBe(beforeCells);
+      expect(instance.store.getState().protection.allowedEditRanges).toEqual(beforeAllowedRanges);
+      if (route.id === 'toolbar.protection.unprotectSheet') {
+        expect(instance.isSheetProtected()).toBe(true);
+        instance.setSheetProtected(false);
+      }
+    } else if (route.id === 'toolbar.protection.protectWorkbook') {
+      // Protect Workbook asks for an optional password first; confirm it empty so
+      // the unprotect route that follows stays a direct click.
+      const dialog = firstVisibleOverlay(host);
+      assertOverlayLabel(dialog, dictionaryLabel(strings, 'ribbonMenu.protectWorkbookDialogTitle'));
+      dialog.querySelector<HTMLButtonElement>('.fc-fmtdlg__btn--primary')?.click();
+      await Promise.resolve();
+      expect(isWorkbookStructureProtected(instance.store.getState())).toBe(true);
+    } else if (route.id === 'toolbar.protection.unprotectWorkbook') {
+      expect(isWorkbookStructureProtected(instance.store.getState())).toBe(false);
+    }
+  }
+}
+
 describe('seven-language locale surface manifest', () => {
   it('keeps every dictionary section complete and placeholder-compatible', () => {
     expect(LOCALE_SURFACE_LOCALES).toHaveLength(7);
@@ -486,6 +543,15 @@ describe('seven-language locale surface manifest', () => {
     for (const boundary of LOCALE_SURFACE_TOOLBAR_UNAVAILABLE) {
       expect(LOCALE_SURFACE_SECTIONS, boundary.id).toContain(boundary.section);
       expect(boundary.reason, boundary.id).toMatch(/\S/);
+    }
+    // The mounted click paths run in two locales; every locale still names each route's dialog.
+    for (const locale of LOCALE_SURFACE_LOCALES) {
+      for (const route of LOCALE_SURFACE_TOOLBAR_ROUTES) {
+        expect(
+          () => dictionaryLabel(dictionaries[locale], route.titlePath),
+          `${locale}:${route.id}`,
+        ).not.toThrow();
+      }
     }
   });
 
@@ -566,9 +632,13 @@ describe('seven-language locale surface manifest', () => {
     scaledTimeout(60_000),
   );
 
-  it.each(LOCALE_SURFACE_LOCALES)(
-    'drives mounted toolbar locale routes through the user click paths in %s',
-    async (locale: LocaleSurfaceLocale) => {
+  // The route handling is the same in every locale, so two locales drive it: Japanese catches a
+  // hard-coded English name, English one fixed to another locale. Every other locale's names are
+  // checked against the dictionaries above.
+  it(
+    'drives mounted toolbar locale routes through the user click paths in ja, then en',
+    async () => {
+      const locale: LocaleSurfaceLocale = 'ja';
       const toolbarWorkbook = await WorkbookHandle.createDefault({ locale });
       mounted = await mountStubSheet({
         locale,
@@ -578,63 +648,11 @@ describe('seven-language locale surface manifest', () => {
       });
       seedToolbarFixture(mounted);
       const { host, instance } = mounted;
-      const strings = dictionaries[locale];
-
-      for (const route of LOCALE_SURFACE_TOOLBAR_ROUTES) {
-        closeToolbarTransientSurfaces(host, instance);
-        if (route.id === 'toolbar.protection.unprotectSheet') {
-          instance.setSheetProtected(true, 'toolbar-locale-password');
-        }
-        // Insert > Table is refused inside a table, so it opens over the empty columns beside it.
-        mutators.setRange(
-          instance.store,
-          route.id === 'toolbar.formatAsTable' ? toolbarFreeRange : toolbarFixtureRange,
-        );
-        const trackTables =
-          route.id === 'toolbar.formatAsTable' || route.id === 'toolbar.tableStyle';
-        const beforeCells = toolbarFixtureSnapshot(mounted, trackTables);
-        const beforeAllowedRanges = instance.store.getState().protection.allowedEditRanges;
-        openToolbarRoute(host, route);
-        await Promise.resolve();
-
-        if (route.cancelable) {
-          const overlay = firstVisibleOverlay(host);
-          assertOverlayLabel(overlay, dictionaryLabel(strings, route.titlePath));
-          const beforeText = overlay.textContent;
-          const switched = locale === 'en' ? 'ja' : 'en';
-          if (route.id === 'toolbar.sort.custom') {
-            // A toolbar-created draft must own the same transition guard as a
-            // public opener. Keep the node and draft text intact on rejection.
-            expect(instance.setLocale(switched)).toBe(false);
-            expect(instance.locale).toBe(locale);
-            expect(overlay.isConnected).toBe(true);
-            expect(overlay.textContent).toBe(beforeText);
-          }
-          cancelToolbarDialog(host);
-          await Promise.resolve();
-          expect(toolbarFixtureSnapshot(mounted, trackTables), route.id).toBe(beforeCells);
-          expect(instance.store.getState().protection.allowedEditRanges).toEqual(
-            beforeAllowedRanges,
-          );
-          if (route.id === 'toolbar.protection.unprotectSheet') {
-            expect(instance.isSheetProtected()).toBe(true);
-            instance.setSheetProtected(false);
-          }
-        } else if (route.id === 'toolbar.protection.protectWorkbook') {
-          // Protect Workbook asks for an optional password first; confirm it empty so
-          // the unprotect route that follows stays a direct click.
-          const dialog = firstVisibleOverlay(host);
-          assertOverlayLabel(
-            dialog,
-            dictionaryLabel(strings, 'ribbonMenu.protectWorkbookDialogTitle'),
-          );
-          dialog.querySelector<HTMLButtonElement>('.fc-fmtdlg__btn--primary')?.click();
-          await Promise.resolve();
-          expect(isWorkbookStructureProtected(instance.store.getState())).toBe(true);
-        } else if (route.id === 'toolbar.protection.unprotectWorkbook') {
-          expect(isWorkbookStructureProtected(instance.store.getState())).toBe(false);
-        }
-      }
+      await driveToolbarRoutes(mounted);
+      closeToolbarTransientSurfaces(host, instance);
+      expect(instance.setLocale('en')).toBe(true);
+      await driveToolbarRoutes(mounted);
+      expect(instance.setLocale(locale)).toBe(true);
 
       // Switch after a toolbar-created dialog has been rejected, then reopen
       // through the same rendered route. This catches stale menu factories as
