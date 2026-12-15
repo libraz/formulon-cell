@@ -304,6 +304,45 @@ for (const f of i18nFiles)
     violations.push(`@libraz/formulon-cell/i18n/*: unexpected entry ${f}`);
 for (const a of absence) violations.push(`absence: ${a} can return undefined`);
 
+// What the CHANGELOG announces as added must be importable. Under `### Added` in Unreleased and the
+// newest release, a backticked `Type`, `Type.member` or `Type.member()` must name a type exported
+// by a public entry point (or by the engine) and, with a member, a member of that type.
+// `CHANGELOG_FILE` points the check at another file (used to prove it red and green).
+{
+  const published = new Map();
+  for (const f of files) for (const s of exportsOf(f)) published.set(s.getName(), s);
+  const engineTypes = createRequire(path.join(root, 'packages/formulon-cell/package.json')).resolve(
+    '@libraz/formulon',
+  );
+  for (const s of exportsOf(engineTypes.replace(/\.js$/, '.d.ts')))
+    if (!published.has(s.getName())) published.set(s.getName(), s);
+  const hasMember = (sym, member) => {
+    const target = resolve(sym);
+    const decl = target.declarations?.[0];
+    const sides = [
+      target.flags & (ts.SymbolFlags.Interface | ts.SymbolFlags.Class | ts.SymbolFlags.TypeAlias)
+        ? checker.getDeclaredTypeOfSymbol(target)
+        : null,
+      decl ? checker.getTypeOfSymbolAtLocation(target, decl) : null,
+    ];
+    return sides.some((t) => t && checker.getPropertyOfType(t, member));
+  };
+  const changelog = process.env.CHANGELOG_FILE ?? path.join(root, packages[0], 'CHANGELOG.md');
+  const sections = fs.readFileSync(changelog, 'utf8').split(/^## /m).slice(1);
+  const announced = sections
+    .slice(0, sections[0]?.startsWith('Unreleased') ? 2 : 1)
+    .map((s) => s.split(/^### /m).find((sub) => sub.startsWith('Added')) ?? '');
+  for (const added of announced)
+    for (const [, name, member] of added.matchAll(/`([A-Z][A-Za-z0-9]*)(?:\.(\w+))?(?:\(\))?`/g)) {
+      const sym = published.get(name);
+      if (!sym) violations.push(`changelog: \`${name}\` is announced as added but not exported`);
+      else if (member && !hasMember(sym, member))
+        violations.push(
+          `changelog: \`${name}.${member}\` is announced as added but ${name} has no ${member}`,
+        );
+    }
+}
+
 // The Sheet/Workbook augmentations must survive into the built root declaration. `AUGMENTATION_DIST`
 // points the root entry at another dist directory (used to prove the check red and green).
 {
