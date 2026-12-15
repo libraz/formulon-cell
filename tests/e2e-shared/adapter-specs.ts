@@ -1,12 +1,16 @@
+import { readdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
 /**
  * Specs a secondary demo app runs by default.
  *
  * The demos share every scenario, so running all of them through both adapters
- * repeats the same core behaviour twice. Locally, the primary app runs the full
- * set and a secondary app runs only the specs below: the ones that pass through
+ * repeats the same core behaviour twice. The primary app runs the full set and
+ * a secondary app runs the specs below: the ones that pass through
  * adapter-specific code (component mount, props, events, the toolbar component,
- * locale binding) or through the framework-specific demo shell. CI and
- * `FC_E2E_FULL=1` run every spec on every app.
+ * locale binding) or through the framework-specific demo shell, plus any spec
+ * the primary app does not have. `FC_E2E_FULL=1` (the nightly and release runs)
+ * runs every spec on every app.
  */
 export const PRIMARY_DEMO_APP = 'react-demo';
 
@@ -27,4 +31,18 @@ export const ADAPTER_SPECS: readonly { readonly spec: string; readonly reason: s
 ];
 
 /** True when every spec should run on every app. */
-export const runFullE2E = (): boolean => !!process.env.CI || process.env.FC_E2E_FULL === '1';
+export const runFullE2E = (): boolean => process.env.FC_E2E_FULL === '1';
+
+const appSpecs = (appId: string): string[] =>
+  readdirSync(fileURLToPath(new URL(`../../apps/${appId}/e2e/`, import.meta.url))).filter((file) =>
+    file.endsWith('.spec.ts'),
+  );
+
+/** The specs a secondary app runs: the adapter specs and the ones only that app has. */
+export const secondaryAppSpecs = (appId: string): string[] => {
+  const primary = new Set(appSpecs(PRIMARY_DEMO_APP));
+  return [
+    ...ADAPTER_SPECS.map(({ spec }) => spec),
+    ...appSpecs(appId).filter((spec) => !primary.has(spec)),
+  ];
+};

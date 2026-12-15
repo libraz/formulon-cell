@@ -67,14 +67,33 @@ jobs:
       # Packs the libraries the build above emitted and checks what would be uploaded.
       - name: Check the packed packages
         run: yarn check:pack
-      - run: yarn typecheck
+      # The declarations do not depend on the Node version, so one typecheck covers both.
+      - if: matrix.node-version == '22'
+        run: yarn typecheck
+      # The fast tier; the slow tier (`*.slow.test.ts`) runs in the nightly workflow.
       - name: Run unit tests with coverage
+        if: matrix.node-version == '22'
         env:
           NODE_OPTIONS: '--max-old-space-size=4096'
           # Coverage instrumentation on a shared runner runs the full-mount
           # tests several times slower than a local run.
           FC_TEST_TIMEOUT_SCALE: '3'
-        run: yarn workspace @libraz/formulon-cell test:coverage
+        run: yarn workspace @libraz/formulon-cell test:coverage --reporter=default --reporter=json --outputFile.json=unit-durations.json
+
+      - name: Upload unit test durations
+        if: matrix.node-version == '22' && !cancelled()
+        uses: actions/upload-artifact@v7
+        with:
+          name: unit-durations
+          path: packages/formulon-cell/unit-durations.json
+          retention-days: 14
+
+      - name: Run unit tests
+        if: matrix.node-version != '22'
+        env:
+          NODE_OPTIONS: '--max-old-space-size=4096'
+          FC_TEST_TIMEOUT_SCALE: '3'
+        run: yarn workspace @libraz/formulon-cell test
 
       - name: Run consumer API tests
         env:
@@ -91,13 +110,19 @@ jobs:
           fail_ci_if_error: false
 
   e2e:
-    name: e2e (${{ matrix.app }}, ${{ matrix.browser }})
+    name: e2e (${{ matrix.app }}, ${{ matrix.browser }}, ${{ matrix.shard }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        app: [react-demo, vue-demo]
-        browser: [chromium, webkit]
+        # react-demo runs every spec; vue-demo runs its adapter specs (tests/e2e-shared/adapter-specs.ts)
+        # here and every spec in the nightly workflow. The longest job, react-demo on WebKit, is split.
+        include:
+          - { app: react-demo, browser: chromium, shard: 1/1 }
+          - { app: react-demo, browser: webkit, shard: 1/2 }
+          - { app: react-demo, browser: webkit, shard: 2/2 }
+          - { app: vue-demo, browser: chromium, shard: 1/1 }
+          - { app: vue-demo, browser: webkit, shard: 1/1 }
     steps:
       - uses: actions/checkout@v7
 
@@ -123,17 +148,16 @@ jobs:
       - name: Install ${{ matrix.browser }}
         run: yarn playwright install --with-deps ${{ matrix.browser }}
 
-      # CI runs every spec on every app; local runs narrow the secondary app (tests/e2e-shared/adapter-specs.ts).
       - name: Run e2e
         env:
           CI: 'true'
-        run: yarn workspace @formulon-cell/${{ matrix.app }} test:e2e --project='${{ matrix.browser }}*'
+        run: yarn workspace @formulon-cell/${{ matrix.app }} test:e2e --project='${{ matrix.browser }}*' --shard=${{ matrix.shard }}
 
       - name: Upload report
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: e2e-${{ matrix.app }}-${{ matrix.browser }}
+          name: e2e-${{ matrix.app }}-${{ matrix.browser }}-${{ strategy.job-index }}
           path: |
             apps/${{ matrix.app }}/test-results/**
             apps/${{ matrix.app }}/playwright-report/**

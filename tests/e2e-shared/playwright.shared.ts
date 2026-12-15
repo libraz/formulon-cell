@@ -1,6 +1,6 @@
 import { defineConfig, devices } from '@playwright/test';
 
-import { ADAPTER_SPECS, PRIMARY_DEMO_APP, runFullE2E } from './adapter-specs.js';
+import { PRIMARY_DEMO_APP, runFullE2E, secondaryAppSpecs } from './adapter-specs.js';
 import { SYSTEM_CLIPBOARD } from './tags.js';
 import type { DemoApp } from './types.js';
 
@@ -52,7 +52,7 @@ export function defineDemoAppConfig(app: DemoApp) {
     // is requested.
     ...(app.id === PRIMARY_DEMO_APP || runFullE2E() || process.env.FC_VISUAL
       ? {}
-      : { testMatch: ADAPTER_SPECS.map(({ spec }) => `**/${spec}`) }),
+      : { testMatch: secondaryAppSpecs(app.id).map((spec) => `**/${spec}`) }),
     fullyParallel: true,
     forbidOnly: !!process.env.CI,
     retries: process.env.CI ? 2 : 0,
