@@ -15,6 +15,8 @@ export interface QuickStyleEntry {
   readonly id: string;
   readonly label: string;
   readonly thumbnail: () => Element;
+  /** What the thumbnail is drawn from, compared by value to skip redrawing an unchanged strip. */
+  readonly look: unknown;
 }
 
 /** The ribbon strips built on {@link createQuickStyleStrip}. */
@@ -138,6 +140,8 @@ export const createQuickStyleStrip = (opts: QuickStyleStripOptions): HTMLDivElem
   // The first chip shown; a page start between arrows.
   let start = 0;
   let shownCurrent: string | null | undefined;
+  // Everything the shown chips are drawn from; an equal refresh leaves them in place.
+  let shownKey: string | undefined;
   const lastStart = (entries: readonly QuickStyleEntry[]): number =>
     opts.mac
       ? Math.max(0, entries.length - fit)
@@ -155,8 +159,19 @@ export const createQuickStyleStrip = (opts: QuickStyleStripOptions): HTMLDivElem
       }
     }
     start = Math.min(start, lastStart(entries));
+    const shown = entries.slice(start, start + fit);
+    const key = JSON.stringify([
+      start,
+      fit,
+      current,
+      blocked?.reason ?? (blocked ? '' : null),
+      shown.map((entry) => [entry.id, entry.label, entry.look]),
+      start === lastStart(entries),
+    ]);
+    if (key === shownKey) return;
+    shownKey = key;
     strip.replaceChildren(
-      ...entries.slice(start, start + fit).map((entry) => {
+      ...shown.map((entry) => {
         const chip = createInteractionChipButton({
           className: `${classPrefix}-chip`,
           label: '',

@@ -47,6 +47,7 @@ export const createSparklineStyleGallery = (opts: SparklineStyleGalleryOptions):
                 id: slot.id,
                 label: sparklineStyleLabel(t, index),
                 thumbnail: () => sparklineStyleThumbnail(preset, css),
+                look: Object.values(preset).map(css),
               },
             ]
           : [];

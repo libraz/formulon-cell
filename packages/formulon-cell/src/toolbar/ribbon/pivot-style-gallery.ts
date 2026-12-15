@@ -111,11 +111,13 @@ export const createPivotStyleGallery = (opts: RibbonStyleGalleryOptions): HTMLDi
               id: style.id,
               label: style.label,
               thumbnail: () => pivotStyleThumbnail(style.elements),
+              look: style.elements,
             }))
           : section.names.map((name) => ({
               id: name,
               label: pivotStyleLabel(name, lang),
               thumbnail: () => pivotStyleThumbnail(builtinPivotStyleElements(name, theme)),
+              look: theme,
             })),
       );
     },

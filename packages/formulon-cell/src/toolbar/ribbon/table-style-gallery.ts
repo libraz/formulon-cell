@@ -41,6 +41,7 @@ export const createTableStyleGallery = (opts: RibbonStyleGalleryOptions): HTMLDi
               id: style.id,
               label: style.label,
               thumbnail: () => tableStyleSwatchGrid(style.elements),
+              look: style.elements,
             }))
           : section.styles.map((entry) => ({
               id: entry.name,
@@ -50,6 +51,7 @@ export const createTableStyleGallery = (opts: RibbonStyleGalleryOptions): HTMLDi
                   : (names[entry.name as keyof typeof names] ?? entry.name),
               thumbnail: () =>
                 tableStyleSwatchGrid(builtinTableStyleElements(entry.name, theme) ?? {}),
+              look: theme,
             })),
       );
     },
