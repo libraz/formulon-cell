@@ -299,12 +299,7 @@ export function syncCellFormatsToEngine(
  *  field held by the store or by another sync. Exhaustive over CellFormat, so a
  *  new field does not compile until it is classified here. */
 type FormatFieldSource =
-  | 'xf'
-  | 'cellStyle'
-  | 'phonetic'
-  | 'phoneticProperties'
-  | 'showPhonetic'
-  | null;
+  'xf' | 'cellStyle' | 'phonetic' | 'phoneticProperties' | 'showPhonetic' | null;
 
 const FORMAT_FIELD_SOURCES = {
   cellStyle: 'cellStyle',

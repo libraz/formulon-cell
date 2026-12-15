@@ -67,19 +67,10 @@ export interface CellStyleDef {
 }
 
 export type CellStyleFormatGroup =
-  | 'number'
-  | 'alignment'
-  | 'font'
-  | 'border'
-  | 'fill'
-  | 'protection';
+  'number' | 'alignment' | 'font' | 'border' | 'fill' | 'protection';
 
 export type CellStyleGroupId =
-  | 'goodBadNeutral'
-  | 'dataAndModel'
-  | 'titlesAndHeadings'
-  | 'themedCellStyles'
-  | 'numberFormat';
+  'goodBadNeutral' | 'dataAndModel' | 'titlesAndHeadings' | 'themedCellStyles' | 'numberFormat';
 
 export interface CellStyleGroupDef {
   id: CellStyleGroupId;

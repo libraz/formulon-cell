@@ -146,8 +146,7 @@ type HistoryIntents = {
 };
 
 type HistoryPlanResult =
-  | { readonly plan: HistoryIntents }
-  | { readonly decision: PermissionDecision };
+  { readonly plan: HistoryIntents } | { readonly decision: PermissionDecision };
 
 type TypedUrlCandidate = { readonly addr: Addr; readonly raw: string };
 

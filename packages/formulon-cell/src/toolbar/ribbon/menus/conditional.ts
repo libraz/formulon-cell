@@ -22,12 +22,7 @@ import {
 import type { MenuVariant } from './mac-variants.js';
 
 export type CfSubmenuKey =
-  | 'highlight'
-  | 'topBottom'
-  | 'dataBar'
-  | 'colorScale'
-  | 'iconSet'
-  | 'clear';
+  'highlight' | 'topBottom' | 'dataBar' | 'colorScale' | 'iconSet' | 'clear';
 
 type CfIconKind = 'rule' | 'top' | 'bar' | 'scale' | 'icon' | 'new' | 'clear' | 'manage';
 

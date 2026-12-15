@@ -28,9 +28,7 @@ export type * from './types/page-setup.js';
 export { defaultPageSetup } from './types/page-setup.js';
 
 export type EditorMode =
-  | { kind: 'idle' }
-  | { kind: 'enter'; raw: string }
-  | { kind: 'edit'; raw: string; caret: number };
+  { kind: 'idle' } | { kind: 'enter'; raw: string } | { kind: 'edit'; raw: string; caret: number };
 
 export interface ViewportSlice {
   /** First row visible (zero-indexed). */
@@ -555,13 +553,7 @@ export interface ChartsSlice {
 }
 
 export type SessionShapeKind =
-  | 'rectangle'
-  | 'rounded-rectangle'
-  | 'oval'
-  | 'triangle'
-  | 'diamond'
-  | 'line'
-  | 'arrow';
+  'rectangle' | 'rounded-rectangle' | 'oval' | 'triangle' | 'diamond' | 'line' | 'arrow';
 
 /** The dash style of a shape's outline. */
 export type SessionShapeLineDash =
@@ -579,13 +571,7 @@ export type SessionShapeLineDash =
 
 /** The text direction a shape states (`a:bodyPr/@vert`); unset states none, which draws horizontal. */
 export type SessionTextVert =
-  | 'horz'
-  | 'vert'
-  | 'vert270'
-  | 'eaVert'
-  | 'wordArtVert'
-  | 'wordArtVertRtl'
-  | 'mongolianVert';
+  'horz' | 'vert' | 'vert270' | 'eaVert' | 'wordArtVert' | 'wordArtVertRtl' | 'mongolianVert';
 
 /** The vertical anchor of a shape's text (`a:bodyPr/@anchor`); unset states none, which draws top. */
 export type SessionTextAnchor = 't' | 'ctr' | 'b' | 'just' | 'dist';

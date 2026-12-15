@@ -28,11 +28,7 @@ import { circleInvalidData, clearValidationCirclesAction } from './validation-ac
 type FormulaAuditingStrings = Pick<Strings['ribbonMenu'], 'errorChecking'>;
 
 export type RibbonFormulaAuditingAction =
-  | 'errorChecking'
-  | 'traceError'
-  | 'ignoreError'
-  | 'circleInvalid'
-  | 'clearCircles';
+  'errorChecking' | 'traceError' | 'ignoreError' | 'circleInvalid' | 'clearCircles';
 
 export interface RibbonFormulaAuditingReport {
   title: string;

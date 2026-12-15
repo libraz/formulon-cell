@@ -74,11 +74,9 @@ export const WORKBOOK_NAME_MEMBERS = {
 
 type Changes = typeof SHEET_STRUCTURE_MEMBERS.change;
 type StructureMemberName =
-  | (typeof SHEET_STRUCTURE_MEMBERS.read)[number]
-  | Changes[keyof Changes][number];
+  (typeof SHEET_STRUCTURE_MEMBERS.read)[number] | Changes[keyof Changes][number];
 type NameMemberName =
-  | (typeof WORKBOOK_NAME_MEMBERS.read)[number]
-  | (typeof WORKBOOK_NAME_MEMBERS.change.names)[number];
+  (typeof WORKBOOK_NAME_MEMBERS.read)[number] | (typeof WORKBOOK_NAME_MEMBERS.change.names)[number];
 
 declare module './workbook.js' {
   interface Sheet extends Pick<EngineSheet, StructureMemberName> {}

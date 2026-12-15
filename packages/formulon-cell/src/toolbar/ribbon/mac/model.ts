@@ -163,14 +163,7 @@ const localizeGroup = (draft: MacGroupDraft, lang: ToolbarLang): RibbonGroupMode
 });
 
 type FormulaFamily =
-  | 'recent'
-  | 'financial'
-  | 'logical'
-  | 'text'
-  | 'dateTime'
-  | 'lookup'
-  | 'math'
-  | 'more';
+  'recent' | 'financial' | 'logical' | 'text' | 'dateTime' | 'lookup' | 'math' | 'more';
 
 const FORMULA_FAMILY_KEYS = [
   'recent',

@@ -125,9 +125,7 @@ interface MutableWb {
 }
 
 type FakeCellValue =
-  | { kind: 'blank' }
-  | { kind: 'number'; value: number }
-  | { kind: 'text'; value: string };
+  { kind: 'blank' } | { kind: 'number'; value: number } | { kind: 'text'; value: string };
 
 const makeMutableWb = (): {
   wb: WorkbookHandle;

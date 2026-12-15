@@ -31,8 +31,7 @@ export interface CreateSlicerOptions {
 }
 
 export type CreateSlicerResult =
-  | { ok: true; spec: SlicerSpec }
-  | { ok: false; reason: 'table-not-found' | 'column-not-found' };
+  { ok: true; spec: SlicerSpec } | { ok: false; reason: 'table-not-found' | 'column-not-found' };
 
 interface SlicerTable {
   name: string;

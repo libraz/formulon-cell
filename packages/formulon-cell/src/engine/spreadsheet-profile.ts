@@ -54,14 +54,7 @@ export const isMacWorkbook = (wb: { spreadsheetProfileId?: () => string | null }
 
 /** The locale suffixes that have a corresponding formulon profile. */
 export type ProfileLocale =
-  | 'ja_JP'
-  | 'en_US'
-  | 'de_DE'
-  | 'fr_FR'
-  | 'zh_CN'
-  | 'zh_TW'
-  | 'ko_KR'
-  | 'th_TH';
+  'ja_JP' | 'en_US' | 'de_DE' | 'fr_FR' | 'zh_CN' | 'zh_TW' | 'ko_KR' | 'th_TH';
 
 const PROFILE_SUFFIX_FOR_LOCALE: Readonly<Record<BuiltInLocale, ProfileLocale>> = {
   ja: 'ja_JP',

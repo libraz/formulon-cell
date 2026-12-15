@@ -17,14 +17,7 @@ import {
 
 export type RibbonFillDirection = 'down' | 'right' | 'up' | 'left';
 export type RibbonFillSeriesMode =
-  | 'auto'
-  | 'copy'
-  | 'linear'
-  | 'growth'
-  | 'days'
-  | 'weekdays'
-  | 'months'
-  | 'years';
+  'auto' | 'copy' | 'linear' | 'growth' | 'days' | 'weekdays' | 'months' | 'years';
 export type FillSeriesDialogText = Strings['fillSeriesDialog'];
 
 export const fillSeriesSourceRange = (range: Range, direction: RibbonFillDirection): Range => {

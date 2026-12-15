@@ -108,8 +108,7 @@ type WorkbookOoxmlMemberName =
   | WorkbookOoxmlChanges[keyof WorkbookOoxmlChanges][number];
 type SheetOoxmlChanges = typeof SHEET_OOXML_MEMBERS.change;
 type SheetOoxmlMemberName =
-  | (typeof SHEET_OOXML_MEMBERS.read)[number]
-  | SheetOoxmlChanges[keyof SheetOoxmlChanges][number];
+  (typeof SHEET_OOXML_MEMBERS.read)[number] | SheetOoxmlChanges[keyof SheetOoxmlChanges][number];
 
 export interface WorkbookOoxml extends Pick<EngineWorkbookOoxml, WorkbookOoxmlMemberName> {}
 export interface SheetOoxml extends Pick<EngineSheetOoxml, SheetOoxmlMemberName> {}

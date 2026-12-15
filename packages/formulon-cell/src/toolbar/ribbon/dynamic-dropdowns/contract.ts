@@ -18,21 +18,10 @@ export type RibbonDropdownSpec = {
 
 export type PrintAreaAction = 'set' | 'add' | 'clear';
 export type ArrangeAction =
-  | 'bring-forward'
-  | 'send-backward'
-  | 'bring-front'
-  | 'send-back'
-  | 'selection-pane';
+  'bring-forward' | 'send-backward' | 'bring-front' | 'send-back' | 'selection-pane';
 /** The Sparkline tab menu entry families, by the `data-sparkline-*` attribute that names them. */
 export type SparklineMenuAction =
-  | 'edit'
-  | 'style'
-  | 'empty'
-  | 'color'
-  | 'weight'
-  | 'markerColor'
-  | 'axis'
-  | 'clear';
+  'edit' | 'style' | 'empty' | 'color' | 'weight' | 'markerColor' | 'axis' | 'clear';
 export type UiTheme = 'paper' | 'ink' | 'contrast';
 
 export interface DynamicDropdownsCtx {

@@ -138,9 +138,7 @@ export const SHEET_PIVOT_MEMBERS: MemberSpec<SheetContext> = {
 };
 
 type PivotMemberName =
-  | (typeof PIVOT_PROPS)[number]
-  | (typeof PIVOT_READ)[number]
-  | (typeof PIVOT_CHANGES.pivot)[number];
+  (typeof PIVOT_PROPS)[number] | (typeof PIVOT_READ)[number] | (typeof PIVOT_CHANGES.pivot)[number];
 
 export interface Pivot extends Pick<EnginePivot, PivotMemberName> {
   /** The sheet the pivot is anchored on. */

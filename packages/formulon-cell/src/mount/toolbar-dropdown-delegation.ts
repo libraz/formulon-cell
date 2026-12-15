@@ -15,9 +15,7 @@ import { createDefaultDynamicDropdownsCtx } from './dynamic-dropdowns-defaults.j
 import type { SpreadsheetInstance } from './types.js';
 
 type DynamicDropdownsOption =
-  | true
-  | Partial<DynamicDropdownsCtx>
-  | (() => Partial<DynamicDropdownsCtx>);
+  true | Partial<DynamicDropdownsCtx> | (() => Partial<DynamicDropdownsCtx>);
 
 export interface DynamicDropdownDelegationDeps {
   defaultsInstance: SpreadsheetInstance | null;

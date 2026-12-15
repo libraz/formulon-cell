@@ -147,8 +147,7 @@ export function removeSheetView(views: readonly SheetView[], id: string): readon
 }
 
 export type SheetViewStoreResult =
-  | { ok: true; view: SheetView }
-  | { ok: false; reason: 'not-found' | 'different-sheet' };
+  { ok: true; view: SheetView } | { ok: false; reason: 'not-found' | 'different-sheet' };
 
 /** Select value of Default, the sheet's own view outside every sheet view. */
 export const DEFAULT_SHEET_VIEW_ID = 'current';

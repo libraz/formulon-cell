@@ -653,10 +653,7 @@ export const pushDemoChangeLog = (
 ): ChangeLogEntry[] => [entry, ...log].slice(0, DEMO_CHANGE_LOG_LIMIT);
 
 export type DemoSearchKeyAction =
-  | { kind: 'close' }
-  | { kind: 'move'; index: number }
-  | { kind: 'run'; index: number }
-  | null;
+  { kind: 'close' } | { kind: 'move'; index: number } | { kind: 'run'; index: number } | null;
 
 /** Maps a keydown on the demo search input to an action. `move` and `run`
  *  keys also need `preventDefault()` from the caller. */

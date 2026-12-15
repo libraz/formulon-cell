@@ -24,8 +24,7 @@ export const describeMacDataError = (strings: Strings, error: MacDataError): str
     : (error.reason ?? strings.mac.data.errors[error.code]);
 
 export type MacDataResult<T> =
-  | { readonly ok: true; readonly value: T }
-  | { readonly ok: false; readonly error: MacDataError };
+  { readonly ok: true; readonly value: T } | { readonly ok: false; readonly error: MacDataError };
 
 export const failure = (
   status: MacDataError['status'],

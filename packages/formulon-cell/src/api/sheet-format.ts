@@ -17,11 +17,7 @@ import type { MemberSpec, SheetContext, WorkbookContext } from './facade-context
 
 /** The password-hash keys of a protection record, which `Sheet.protect` derives from a password. */
 type ProtectionHashKey =
-  | 'algorithmName'
-  | 'hashValue'
-  | 'saltValue'
-  | 'spinCount'
-  | 'legacyPasswordHash';
+  'algorithmName' | 'hashValue' | 'saltValue' | 'spinCount' | 'legacyPasswordHash';
 
 /** Options of `Sheet.protect`: the `allow*` flags of the protection, and an optional password. */
 export interface ProtectOptions extends Omit<SheetProtectionInput, ProtectionHashKey> {
@@ -164,8 +160,7 @@ type SheetFormatMemberName =
   | 'updateCellFormat';
 type WorkbookChanges = typeof WORKBOOK_FORMAT_MEMBERS.change;
 type WorkbookFormatMemberName =
-  | (typeof WORKBOOK_FORMAT_MEMBERS.read)[number]
-  | WorkbookChanges[keyof WorkbookChanges][number];
+  (typeof WORKBOOK_FORMAT_MEMBERS.read)[number] | WorkbookChanges[keyof WorkbookChanges][number];
 
 declare module './workbook.js' {
   interface Sheet extends Pick<EngineSheet, SheetFormatMemberName> {

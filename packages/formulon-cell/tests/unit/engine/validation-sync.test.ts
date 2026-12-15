@@ -246,8 +246,7 @@ describe('hydrateValidationsFromEngine', () => {
 describe('syncValidationsToEngine', () => {
   it('clears + writes back per-cell validations as list rules', () => {
     type LogEntry =
-      | { kind: 'clear'; sheet: number }
-      | { kind: 'add'; sheet: number; input: unknown };
+      { kind: 'clear'; sheet: number } | { kind: 'add'; sheet: number; input: unknown };
     const log: LogEntry[] = [];
     const wb = makeFake({
       onClear: (sheet) => {

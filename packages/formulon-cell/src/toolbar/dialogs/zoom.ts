@@ -69,8 +69,7 @@ export interface MacZoomDialogOptions {
 }
 
 export type MacZoomChoice =
-  | { readonly kind: 'percent'; readonly percent: number }
-  | { readonly kind: 'selection' };
+  { readonly kind: 'percent'; readonly percent: number } | { readonly kind: 'selection' };
 
 /** The Mac Zoom dialog: preset radios, Zoom to Selection and a custom
  *  percentage field. Resolves `null` on cancel. */

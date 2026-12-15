@@ -17,12 +17,7 @@ import {
 } from './pivot-table.js';
 
 export type RibbonPivotTableAction =
-  | 'dialog'
-  | 'recommended'
-  | 'recommended-insert'
-  | 'new-sheet'
-  | 'existing-sheet'
-  | 'refresh';
+  'dialog' | 'recommended' | 'recommended-insert' | 'new-sheet' | 'existing-sheet' | 'refresh';
 
 export interface RibbonPivotTableReportItem {
   severity: 'info' | 'warning';

@@ -25,11 +25,7 @@ import { confirmMergeLoseData } from './dialogs/merge-confirm.js';
 
 /** Actions exposed by the merge controls in wrappers and ribbon menus. */
 export type MergeAction =
-  | 'mergeCenter'
-  | 'mergeAcross'
-  | 'mergeCells'
-  | 'unmergeCells'
-  | 'centerAcross';
+  'mergeCenter' | 'mergeAcross' | 'mergeCells' | 'unmergeCells' | 'centerAcross';
 
 export interface MergeActionContext {
   store: SpreadsheetStore;

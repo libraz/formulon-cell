@@ -274,13 +274,7 @@ export interface XYChartData {
 export type ChartData = CategoryChartData | XYChartData;
 
 export type ChartPrimitiveTag =
-  | 'rect'
-  | 'line'
-  | 'polyline'
-  | 'polygon'
-  | 'circle'
-  | 'path'
-  | 'text';
+  'rect' | 'line' | 'polyline' | 'polygon' | 'circle' | 'path' | 'text';
 
 export type ChartPrimitiveRole =
   | 'background'

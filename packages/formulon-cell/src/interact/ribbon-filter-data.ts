@@ -22,12 +22,7 @@ import { MAX_COL, MAX_ROW } from '../engine/address.js';
 import type { Range } from '../engine/types.js';
 
 export type RibbonFilterDataAction =
-  | 'toggle'
-  | 'clear'
-  | 'reapply'
-  | 'filter-by-selected'
-  | 'advanced'
-  | 'open';
+  'toggle' | 'clear' | 'reapply' | 'filter-by-selected' | 'advanced' | 'open';
 
 export type RibbonFilterDataActionResult =
   | { kind: 'toggle' }

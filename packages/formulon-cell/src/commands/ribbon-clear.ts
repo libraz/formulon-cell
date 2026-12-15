@@ -63,12 +63,7 @@ import { recordConditionalRulesChange } from './slice-history.js';
 import { clearSparklinesAction } from './sparkline.js';
 
 export type RibbonClearAction =
-  | 'all'
-  | 'formats'
-  | 'contents'
-  | 'comments'
-  | 'hyperlinks'
-  | 'conditional';
+  'all' | 'formats' | 'contents' | 'comments' | 'hyperlinks' | 'conditional';
 
 export interface ExecuteRibbonClearActionDeps {
   store: SpreadsheetStore;

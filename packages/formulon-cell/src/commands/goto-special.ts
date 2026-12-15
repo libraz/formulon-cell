@@ -55,9 +55,7 @@ export interface GoToSpecialOptions {
 }
 
 export type GoToSpecialResult =
-  | { status: 'found'; ranges: Range[] }
-  | { status: 'none' }
-  | { status: 'too-large' };
+  { status: 'found'; ranges: Range[] } | { status: 'none' } | { status: 'too-large' };
 
 /** Largest number of cells a search may select. */
 export const MAX_GOTO_SPECIAL_CELLS = 100_000;

@@ -83,16 +83,7 @@ export interface CreateCustomTableStyleOptions {
 
 /** Totals-row function of a table column; the engine's `ST_TotalsRowFunction`. */
 export type TableTotalsFunction =
-  | 'none'
-  | 'sum'
-  | 'min'
-  | 'max'
-  | 'average'
-  | 'count'
-  | 'countNums'
-  | 'stdDev'
-  | 'var'
-  | 'custom';
+  'none' | 'sum' | 'min' | 'max' | 'average' | 'count' | 'countNums' | 'stdDev' | 'var' | 'custom';
 
 /** Totals-row settings of one table column. `formula` (no leading `=`) is the
  *  `custom` function's formula; `label` shows when the function is `none`. */

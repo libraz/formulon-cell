@@ -91,10 +91,7 @@ export type TableVariant = 'plain' | 'banded' | 'firstCol' | 'bandedFirstCol';
 
 /** The stripe elements whose band size a custom style can set. */
 export type StripeElement =
-  | 'firstRowStripe'
-  | 'secondRowStripe'
-  | 'firstColumnStripe'
-  | 'secondColumnStripe';
+  'firstRowStripe' | 'secondRowStripe' | 'firstColumnStripe' | 'secondColumnStripe';
 
 /** A custom table or PivotTable style: a format per element, plus stripe band sizes. */
 export interface CustomTableStyle {

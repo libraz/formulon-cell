@@ -14,9 +14,7 @@
  */
 
 export type KeyTipState =
-  | { kind: 'idle' }
-  | { kind: 'showing'; chord: string }
-  | { kind: 'invoked'; commandId: string };
+  { kind: 'idle' } | { kind: 'showing'; chord: string } | { kind: 'invoked'; commandId: string };
 
 export interface KeyTipBinding {
   /** Single-letter (`F`, `H`, etc.) or chord (`F1`, `HC`). Compared
@@ -27,10 +25,7 @@ export interface KeyTipBinding {
 }
 
 export type KeyTipEvent =
-  | { kind: 'altDown' }
-  | { kind: 'altUp' }
-  | { kind: 'letter'; key: string }
-  | { kind: 'escape' };
+  { kind: 'altDown' } | { kind: 'altUp' } | { kind: 'letter'; key: string } | { kind: 'escape' };
 
 export interface KeyTipReducerOutput {
   state: KeyTipState;

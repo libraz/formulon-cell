@@ -43,12 +43,7 @@ function externalLinkKindText(
 }
 
 type ExternalLinkAction =
-  | 'updateValues'
-  | 'changeSource'
-  | 'openSource'
-  | 'breakLink'
-  | 'checkStatus'
-  | 'startupPrompt';
+  'updateValues' | 'changeSource' | 'openSource' | 'breakLink' | 'checkStatus' | 'startupPrompt';
 
 function appendExternalLinkActionButton(
   parent: HTMLElement,

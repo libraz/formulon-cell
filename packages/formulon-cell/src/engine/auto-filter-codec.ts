@@ -139,12 +139,7 @@ function escapeAutoFilterWildcardLiteral(value: string): string {
 }
 
 type PatternOp =
-  | 'contains'
-  | 'notContains'
-  | 'beginsWith'
-  | 'notBeginsWith'
-  | 'endsWith'
-  | 'notEndsWith';
+  'contains' | 'notContains' | 'beginsWith' | 'notBeginsWith' | 'endsWith' | 'notEndsWith';
 
 const PATTERN_AFFIX: Record<PatternOp, readonly [string, string]> = {
   contains: ['*', '*'],

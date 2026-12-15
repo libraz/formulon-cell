@@ -21,8 +21,7 @@ import {
 const PASTE_CASCADE_PX = 12;
 
 type DrawingClip =
-  | { kind: 'chart'; clip: ChartClip }
-  | { kind: 'illustration'; clip: IllustrationClip };
+  { kind: 'chart'; clip: ChartClip } | { kind: 'illustration'; clip: IllustrationClip };
 
 /**
  * The chart, picture or shape last copied or cut in a workbook. A copied

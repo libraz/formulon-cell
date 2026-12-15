@@ -274,11 +274,7 @@ const routeOf = (id: DialogId): DialogRoute => {
 };
 
 type DialogRefusal =
-  | 'feature-disabled'
-  | 'unsupported-platform'
-  | 'policy-denied'
-  | 'protected'
-  | null;
+  'feature-disabled' | 'unsupported-platform' | 'policy-denied' | 'protected' | null;
 
 const refusalOf = (legacy: LegacyInstance, route: DialogRoute): DialogRefusal => {
   const platform = isMacHost(legacy.host) ? 'mac' : 'default';

@@ -4,10 +4,4 @@
 // the consumer.
 
 export type SessionShapeKind =
-  | 'rectangle'
-  | 'rounded-rectangle'
-  | 'oval'
-  | 'triangle'
-  | 'diamond'
-  | 'line'
-  | 'arrow';
+  'rectangle' | 'rounded-rectangle' | 'oval' | 'triangle' | 'diamond' | 'line' | 'arrow';

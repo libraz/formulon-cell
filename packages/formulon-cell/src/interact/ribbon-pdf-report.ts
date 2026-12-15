@@ -23,8 +23,7 @@ export interface RibbonPdfReport {
 }
 
 export type RibbonPdfActionResult =
-  | { kind: 'open-page-setup' }
-  | { kind: 'print'; report?: RibbonPdfReport };
+  { kind: 'open-page-setup' } | { kind: 'print'; report?: RibbonPdfReport };
 
 export interface ResolveRibbonPdfActionStrings {
   cellMenu: CellMenuStrings;

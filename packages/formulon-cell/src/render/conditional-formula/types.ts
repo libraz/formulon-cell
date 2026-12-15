@@ -44,8 +44,7 @@ export type FormulaAggregateName =
   | 'VAR.P';
 
 export type FormulaRangeArg =
-  | { kind: 'range'; range: ParsedA1Range }
-  | { kind: 'dynamic-range'; range: FormulaRangeOperand };
+  { kind: 'range'; range: ParsedA1Range } | { kind: 'dynamic-range'; range: FormulaRangeOperand };
 
 export type FormulaAggregateArg = FormulaRangeArg | { kind: 'operand'; operand: FormulaOperand };
 

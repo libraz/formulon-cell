@@ -46,8 +46,7 @@ export const SHEET_CHART_MEMBERS = {
 } as const satisfies MemberSpec<SheetContext>;
 
 type ChartMemberName =
-  | (typeof CHART_MEMBERS.read)[number]
-  | (typeof CHART_MEMBERS.change.drawing)[number];
+  (typeof CHART_MEMBERS.read)[number] | (typeof CHART_MEMBERS.change.drawing)[number];
 
 export interface Chart extends Pick<EngineChart, ChartMemberName> {}
 

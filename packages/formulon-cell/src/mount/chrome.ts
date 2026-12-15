@@ -6,12 +6,7 @@ import { projectDisabledState } from '../toolbar/menu-a11y.js';
 import { appendHostIcon, createHostButton } from './chrome-buttons.js';
 
 export type ChromeSlot =
-  | 'formulabar'
-  | 'viewbar'
-  | 'localeSwitcher'
-  | 'sheetbar'
-  | 'statusbar'
-  | 'watchDock';
+  'formulabar' | 'viewbar' | 'localeSwitcher' | 'sheetbar' | 'statusbar' | 'watchDock';
 
 export interface MountChrome {
   formulabar: HTMLDivElement;

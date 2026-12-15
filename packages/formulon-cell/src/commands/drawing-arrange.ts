@@ -10,10 +10,7 @@ import {
 import { mutators, type SpreadsheetStore } from '../store/store.js';
 
 export type SessionIllustrationArrangeAction =
-  | 'bring-forward'
-  | 'send-backward'
-  | 'bring-front'
-  | 'send-back';
+  'bring-forward' | 'send-backward' | 'bring-front' | 'send-back';
 
 /** Put `order` back and restack the engine's objects of `sheet` to match. */
 export const settleDrawingOrder = (

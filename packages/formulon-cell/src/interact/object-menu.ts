@@ -15,8 +15,7 @@ import { placePanel } from './overlay-position.js';
 
 /** One row of a chart's or picture's right-click menu. */
 export type ObjectMenuEntry =
-  | { id: string; label: string; run: () => void; disabled?: boolean }
-  | { separator: true };
+  { id: string; label: string; run: () => void; disabled?: boolean } | { separator: true };
 
 export interface ObjectMenuHandle {
   /** Show `entries` at the client point (x, y); focus returns to `restoreFocusTo`. */

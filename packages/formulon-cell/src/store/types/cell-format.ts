@@ -46,13 +46,7 @@ export type NegativeStyle =
   | 'red-symbol-minus';
 
 export type CellAlign =
-  | 'left'
-  | 'center'
-  | 'right'
-  | 'fill'
-  | 'justify'
-  | 'centerContinuous'
-  | 'distributed';
+  'left' | 'center' | 'right' | 'fill' | 'justify' | 'centerContinuous' | 'distributed';
 export type CellVAlign = 'top' | 'middle' | 'bottom' | 'justify' | 'distributed';
 export type TextDirection = 'context' | 'ltr' | 'rtl';
 /** OOXML font underline variants. `true` remains a legacy alias for single. */

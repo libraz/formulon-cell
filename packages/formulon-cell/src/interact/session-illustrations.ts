@@ -346,8 +346,7 @@ const TEXT_ALIGN_CSS = { 0: 'left', 0.5: 'center', 1: 'right' } as const;
 /** How each vertical text direction lays its lines out: a quarter turn of the whole text, or a
  *  vertical writing mode whose lines stack right to left (`rl`) or left to right (`lr`). */
 type TextFlow =
-  | { turn: 90 | -90 }
-  | { mode: 'vertical-rl' | 'vertical-lr'; orientation: 'mixed' | 'upright' };
+  { turn: 90 | -90 } | { mode: 'vertical-rl' | 'vertical-lr'; orientation: 'mixed' | 'upright' };
 
 const TEXT_FLOWS: Partial<Record<NonNullable<SessionIllustration['textVert']>, TextFlow>> = {
   vert: { turn: 90 },

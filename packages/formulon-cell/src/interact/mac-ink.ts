@@ -26,14 +26,7 @@ import { SVG_NS } from '../svg-namespace.js';
 
 /** The drawing tools exposed by the Mac Draw tab. */
 export type MacInkTool =
-  | 'pen-black'
-  | 'pen-red'
-  | 'pencil'
-  | 'highlighter'
-  | 'eraser'
-  | 'lasso'
-  | 'add-pen'
-  | 'trackpad';
+  'pen-black' | 'pen-red' | 'pencil' | 'highlighter' | 'eraser' | 'lasso' | 'add-pen' | 'trackpad';
 
 export type MacInkDrawingTool = Exclude<MacInkTool, 'eraser' | 'lasso' | 'add-pen' | 'trackpad'>;
 

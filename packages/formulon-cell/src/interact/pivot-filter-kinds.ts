@@ -7,14 +7,7 @@ export type PivotFilterCategory = 'label' | 'value' | 'date';
 /** What a filter kind's operand is: text, a number, a date, a pair of either for a range kind,
  *  an item count for Top 10 by items, or nothing for a relative date period. */
 export type PivotFilterOperand =
-  | 'text'
-  | 'textRange'
-  | 'number'
-  | 'numberRange'
-  | 'count'
-  | 'date'
-  | 'dateRange'
-  | 'none';
+  'text' | 'textRange' | 'number' | 'numberRange' | 'count' | 'date' | 'dateRange' | 'none';
 
 const LABEL_KINDS: ReadonlySet<PivotFilterKind> = new Set([
   PivotFilterKind.LabelContains,

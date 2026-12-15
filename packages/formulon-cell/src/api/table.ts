@@ -87,8 +87,7 @@ type TableMemberName =
   | (typeof TABLE_READ)[number]
   | (typeof TABLE_CHANGES)[keyof typeof TABLE_CHANGES][number];
 type WorkbookTableMemberName =
-  | (typeof WORKBOOK_TABLE_READ)[number]
-  | (typeof WORKBOOK_TABLE_CHANGES.table)[number];
+  (typeof WORKBOOK_TABLE_READ)[number] | (typeof WORKBOOK_TABLE_CHANGES.table)[number];
 
 export interface Table extends Pick<EngineTable, TableMemberName> {
   /** The sheet the table lives on. */

@@ -20,13 +20,7 @@ import { type TableActionContext, tableWrite } from './table-actions.js';
 
 /** Table Design toggles: each flips one show-flag of the active table. */
 export type TableOption =
-  | 'showHeader'
-  | 'showTotal'
-  | 'banded'
-  | 'firstCol'
-  | 'lastCol'
-  | 'colStripes'
-  | 'filterButton';
+  'showHeader' | 'showTotal' | 'banded' | 'firstCol' | 'lastCol' | 'colStripes' | 'filterButton';
 
 /** Table Design ribbon commands and the show-flag each one flips. */
 export const TABLE_OPTION_COMMANDS: Readonly<Record<string, TableOption>> = {

@@ -28,13 +28,7 @@ export type SparklineFlag = 'high' | 'low' | 'negative' | 'first' | 'last' | 'ma
 
 /** The colours of a group, by the point or part each paints. */
 export type SparklineColorPart =
-  | 'series'
-  | 'negative'
-  | 'markers'
-  | 'high'
-  | 'low'
-  | 'first'
-  | 'last';
+  'series' | 'negative' | 'markers' | 'high' | 'low' | 'first' | 'last';
 
 export const SPARKLINE_COLOR_KEYS = {
   series: 'colorSeries',

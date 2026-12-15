@@ -338,15 +338,7 @@ export const blockArrow = (options: {
 
 export type BadgeCorner = 'tr' | 'br' | 'tl' | 'bl';
 export type BadgeGlyph =
-  | 'plus'
-  | 'minus'
-  | 'cross'
-  | 'check'
-  | 'star'
-  | 'pencil'
-  | 'dots'
-  | 'bang'
-  | 'pause';
+  'plus' | 'minus' | 'cross' | 'check' | 'star' | 'pencil' | 'dots' | 'bang' | 'pause';
 
 export type BadgeOptions = {
   glyph: BadgeGlyph;

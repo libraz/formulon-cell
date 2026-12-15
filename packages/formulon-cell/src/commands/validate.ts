@@ -28,8 +28,7 @@ import { isCellWritable } from './protection.js';
 import { applyFormatSnapshot, captureFormatSnapshot } from './slice-history.js';
 
 export type ValidationOutcome =
-  | { ok: true }
-  | { ok: false; severity: 'stop' | 'warning' | 'information'; message: string };
+  { ok: true } | { ok: false; severity: 'stop' | 'warning' | 'information'; message: string };
 
 type BoundedKind = 'whole' | 'decimal' | 'date' | 'time' | 'textLength';
 type BoundedValidation = Extract<CellValidation, { kind: BoundedKind }>;
