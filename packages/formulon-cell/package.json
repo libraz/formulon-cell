@@ -80,10 +80,13 @@
   "scripts": {
     "build": "vite build && node scripts/copy-styles.mjs",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run --config vitest.config.ts",
-    "test:watch": "vitest --config vitest.config.ts",
+    "test": "vitest run --config vitest.config.ts --project 'fast:*'",
+    "test:slow": "vitest run --config vitest.config.ts --project slow",
+    "test:all": "vitest run --config vitest.config.ts",
+    "test:watch": "vitest --config vitest.config.ts --project 'fast:*'",
     "test:api": "vitest run --config tests/api/vitest.api.config.ts",
-    "test:coverage": "vitest run --coverage --config vitest.config.ts"
+    "test:coverage": "vitest run --coverage --config vitest.config.ts --project 'fast:*'",
+    "test:coverage:all": "vitest run --coverage --config vitest.config.ts"
   },
   "dependencies": {
     "@libraz/formulon": "0.21.0",
