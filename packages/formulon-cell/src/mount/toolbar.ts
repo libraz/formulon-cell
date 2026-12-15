@@ -170,6 +170,26 @@ const isImmediateMacFormulaPrimary = (target: Element, commandId: string): boole
   !target.closest(SPLIT_CHEVRON_SELECTOR) &&
   !isRibbonMenuFirstCommand(commandId);
 
+/** The store slices the ribbon projection reads; it is the same while all of them are. */
+const ribbonSlices = (s: State): readonly unknown[] => [
+  s.viewport,
+  s.selection,
+  s.layout,
+  s.data,
+  s.ui,
+  s.format,
+  s.merges,
+  s.conditional,
+  s.sparkline,
+  s.pageSetup,
+  s.tables,
+  s.protection,
+  s.sheetViews,
+  s.errorIndicators,
+  s.traces,
+  s.threadedComments,
+];
+
 export { RIBBON_HOST_MENU_FIRST_COMMANDS } from '../toolbar/ribbon/activation.js';
 
 const defaultApplyRibbonFormat =
@@ -404,7 +424,11 @@ export function mountToolbar(
   };
   // Host hooks merged over the defaults; rebuilt with the localized defaults below.
   let mergedHooks: RibbonHooks = {};
+  // The store slices the ribbon projection reads, as of its last pass.
+  let projectedSlices: readonly unknown[] | null = null;
   const projectFormatToolbar = (): void => {
+    const state = getInstance()?.store.getState();
+    projectedSlices = state ? ribbonSlices(state) : null;
     // One pass over the ribbon serves every projection below.
     const buttons = indexRibbonButtons(host);
     projectRibbonActiveState(
@@ -1146,7 +1170,11 @@ export function mountToolbar(
         // A re-render projects the rebuilt ribbon itself.
         if (platformChanged || tabsChanged || stylesChanged) renderToolbar();
         else {
-          projectFormatToolbar();
+          // A change to a slice the ribbon does not read (charts, pictures, drawings, slicers,
+          // watches) leaves it as it is.
+          const slices = nextInstance ? ribbonSlices(nextInstance.store.getState()) : null;
+          if (!slices || !projectedSlices || slices.some((v, i) => v !== projectedSlices?.[i]))
+            projectFormatToolbar();
           interactionPolicy.project();
         }
       }) ?? null;

@@ -8,7 +8,7 @@ versioning is [SemVer](https://semver.org/).
 
 ### Performance
 
-- The ribbon follows the sheet with less work per change: each update finds its buttons in one pass over the ribbon instead of one per command, looks Mac function menus up by id, skips the second update a ribbon rebuild already made, and leaves an unchanged style gallery strip in place.
+- The ribbon follows the sheet with less work per change: each update finds its buttons in one pass over the ribbon instead of one per command, looks Mac function menus up by id, skips the second update a ribbon rebuild already made, skips the update entirely when a change touches nothing the ribbon shows (charts, pictures, drawings, slicers, watches), and leaves an unchanged style gallery strip in place.
 
 ## 0.17.0 — 2026-12-16
 
