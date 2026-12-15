@@ -1,4 +1,5 @@
 import type { BuiltInLocale } from '../../src/i18n/locales.js';
+import type { Strings } from '../../src/i18n/strings/types.js';
 
 /** The seven dictionaries that are shipped by the package. Keep this list
  * explicit: a new dictionary is a product-surface change and should update
@@ -925,3 +926,15 @@ export const LOCALE_SURFACE_FACTORIES: readonly LocaleSurfaceFactory[] = [
 ];
 
 export const localeSurfaceSectionSet = new Set<string>(LOCALE_SURFACE_SECTIONS);
+
+/** The dictionary string at a dotted path; throws unless it is a non-empty string. */
+export function dictionaryLabel(strings: Strings, path: string): string {
+  const value = path.split('.').reduce<unknown>((current, key) => {
+    if (!current || typeof current !== 'object') return undefined;
+    return (current as Record<string, unknown>)[key];
+  }, strings);
+  if (typeof value !== 'string' || value.length === 0) {
+    throw new Error(`dictionary label ${path} is not a non-empty string`);
+  }
+  return value;
+}
