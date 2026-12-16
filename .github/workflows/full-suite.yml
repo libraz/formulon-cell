@@ -1,0 +1,96 @@
+name: Full suite
+
+# What a per-push run on a working branch leaves out: the slow unit tier (`*.slow.test.ts`) and
+# every e2e spec on vue-demo, which runs only its adapter specs per push. Called by CI on a push to
+# main (the release proof) and by the nightly workflow (the signal between releases).
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: The ref to check out; empty for the caller's own.
+        type: string
+        default: ''
+
+jobs:
+  unit-slow:
+    name: unit (slow tier)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          package-manager-cache: false
+
+      - run: corepack enable
+      - run: corepack prepare yarn@4.19.0 --activate
+
+      - uses: actions/cache@v6
+        with:
+          path: |
+            .yarn/cache
+            node_modules
+          key: ${{ runner.os }}-yarn-${{ hashFiles('yarn.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-yarn-
+
+      - run: yarn install --immutable
+      - name: Run the slow unit tier
+        env:
+          NODE_OPTIONS: '--max-old-space-size=4096'
+          FC_TEST_TIMEOUT_SCALE: '3'
+        run: yarn test:slow
+
+  e2e-full:
+    name: e2e full (${{ matrix.app }}, ${{ matrix.browser }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [vue-demo]
+        browser: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          package-manager-cache: false
+
+      - run: corepack enable
+      - run: corepack prepare yarn@4.19.0 --activate
+
+      - uses: actions/cache@v6
+        with:
+          path: |
+            .yarn/cache
+            node_modules
+          key: ${{ runner.os }}-yarn-${{ hashFiles('yarn.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-yarn-
+
+      - run: yarn install --immutable
+
+      - name: Install ${{ matrix.browser }}
+        run: yarn playwright install --with-deps ${{ matrix.browser }}
+
+      - name: Run every e2e spec
+        env:
+          CI: 'true'
+          FC_E2E_FULL: '1'
+        run: yarn workspace @formulon-cell/${{ matrix.app }} test:e2e --project='${{ matrix.browser }}*'
+
+      - name: Upload report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-full-${{ matrix.app }}-${{ matrix.browser }}
+          path: |
+            apps/${{ matrix.app }}/test-results/**
+            apps/${{ matrix.app }}/playwright-report/**
+          retention-days: 7

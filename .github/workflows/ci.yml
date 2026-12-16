@@ -15,6 +15,7 @@ on:
       - 'tsconfig.base.json'
       - 'biome.json'
       - '.github/workflows/ci.yml'
+      - '.github/workflows/full-suite.yml'
       - '.github/workflows/visual-baselines.yml'
   pull_request:
     branches: [main, develop]
@@ -28,6 +29,7 @@ on:
       - 'tsconfig.base.json'
       - 'biome.json'
       - '.github/workflows/ci.yml'
+      - '.github/workflows/full-suite.yml'
       - '.github/workflows/visual-baselines.yml'
 
 jobs:
@@ -70,7 +72,7 @@ jobs:
       # The declarations do not depend on the Node version, so one typecheck covers both.
       - if: matrix.node-version == '22'
         run: yarn typecheck
-      # The fast tier; the slow tier (`*.slow.test.ts`) runs in the nightly workflow.
+      # The fast tier; the slow tier (`*.slow.test.ts`) runs in the full suite.
       - name: Run unit tests with coverage
         if: matrix.node-version == '22'
         env:
@@ -116,7 +118,7 @@ jobs:
       fail-fast: false
       matrix:
         # react-demo runs every spec; vue-demo runs its adapter specs (tests/e2e-shared/adapter-specs.ts)
-        # here and every spec in the nightly workflow. The longest job, react-demo on WebKit, is split.
+        # here and every spec in the full suite. The longest job, react-demo on WebKit, is split.
         include:
           - { app: react-demo, browser: chromium, shard: 1/1 }
           - { app: react-demo, browser: webkit, shard: 1/2 }
@@ -162,3 +164,9 @@ jobs:
             apps/${{ matrix.app }}/test-results/**
             apps/${{ matrix.app }}/playwright-report/**
           retention-days: 7
+
+  # main moves only at a release, so its push run also carries what working branches leave to the
+  # nightly: the release proof runs before any tag.
+  full:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/full-suite.yml
