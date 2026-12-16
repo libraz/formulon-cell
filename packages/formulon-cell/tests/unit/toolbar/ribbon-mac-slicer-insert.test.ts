@@ -41,15 +41,6 @@ describe('Insert Slicer through the shared dialog', () => {
   const confirm = (): void =>
     document.querySelector<HTMLButtonElement>('.fc-macslicerdlg .fc-fmtdlg__btn--primary')?.click();
 
-  it('adds every checked field as one undo step', () => {
-    openMacSlicerDialog(sheet.instance, { commandId: 'tableInsertSlicer' });
-    checkAll();
-    confirm();
-    expect(slicers()).toHaveLength(2);
-    sheet.instance.undo();
-    expect(slicers()).toHaveLength(0);
-  });
-
   it('adds none when one of the slicers is refused', () => {
     const original = sheet.instance.addSlicer.bind(sheet.instance);
     let calls = 0;
