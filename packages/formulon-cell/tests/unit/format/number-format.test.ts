@@ -407,3 +407,18 @@ describe('formatNumber Japanese eras and locale tags', () => {
     expect(formatNumber(45322, fr, 'ja-JP')).toBe('31 janvier 2024');
   });
 });
+
+describe('formatNumber accounting', () => {
+  it('defaults the symbol to $ and pads positives, brackets negatives', () => {
+    const fmt = { kind: 'accounting', decimals: 2 } as const;
+    expect(formatNumber(1234.5, fmt)).toBe('$1,234.50 ');
+    expect(formatNumber(-1234.5, { ...fmt, symbol: '¥' })).toBe('(¥1,234.50)');
+  });
+
+  it('renders zero as a dash next to the symbol, on the locale side', () => {
+    expect(formatNumber(0, { kind: 'accounting', decimals: 2 })).toBe('$ -');
+    expect(formatNumber(0, { kind: 'accounting', decimals: 0, symbol: '€' }, 'de-DE')).toBe(
+      '-\u00a0€',
+    );
+  });
+});
