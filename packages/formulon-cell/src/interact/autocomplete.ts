@@ -338,7 +338,8 @@ export function attachAutocomplete(deps: AutocompleteDeps): AutocompleteHandle {
     );
   };
 
-  const render = (): void => {
+  /** `scroll` brings the active row into view; off when nothing the user typed has changed. */
+  const render = (scroll = true): void => {
     if (!ctx) return;
     if (!root) {
       root = document.createElement('div');
@@ -437,7 +438,7 @@ export function attachAutocomplete(deps: AutocompleteDeps): AutocompleteHandle {
       headersByKind.delete(kind);
     }
     updateScreenTip();
-    updateActive();
+    updateActive(scroll);
     positioner.position(
       root,
       'below',
@@ -472,6 +473,8 @@ export function attachAutocomplete(deps: AutocompleteDeps): AutocompleteHandle {
       return;
     }
     const previousKey = highlightKey;
+    // A caret-only event or reposition must not undo a manual scroll of the open list.
+    const unchanged = root != null && text === ctxValue && caret === ctxCaret;
     ctx = next;
     ctxValue = text;
     ctxCaret = caret;
@@ -481,7 +484,7 @@ export function attachAutocomplete(deps: AutocompleteDeps): AutocompleteHandle {
         )
       : -1;
     highlight = Math.max(preserved, 0);
-    render();
+    render(!unchanged);
   };
 
   const move = (delta: 1 | -1): void => {
